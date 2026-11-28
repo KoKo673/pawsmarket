@@ -1,4 +1,4 @@
-import { Check, KeyRound, Loader2, MessageSquare, PawPrint } from 'lucide-react'
+import { Check, KeyRound, Loader2, Mail, MessageSquare, PawPrint } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 
@@ -8,31 +8,31 @@ import { Label } from '@/components/ui/label'
 import { authApi } from '@/lib/social-api'
 
 /**
- * بازیابی رمز — فقط با پیامک.
+ * بازیابی رمز — با پیامک یا ایمیل.
  *
- * This page used to ask for «نام کاربری + ایمیل ثبت‌شده» and then draw a
- * temporary password on screen. That could never work for anyone here:
+ * Why both, and why the answer to each looks the same:
  *
- *   · No SMTP is configured, so nothing was ever emailed.
- *   · All 20 active accounts have an empty email column — the field was
- *     optional at signup and nobody filled it.
- *   · The password it drew was, for any account without a matching email,
- *     the *placeholder* password — which by design is never hashed and
- *     never verifies. So the screen showed a code that looked real and was
- *     guaranteed not to work.
+ * A phone must already be *verified* (`phone_verified_at`), and the
+ * temporary password goes to it by SMS — never into the response. An
+ * address must already be proven the same way (`email_verified_at`, set
+ * only by opening the link we mailed), and what arrives is a single-use
+ * link whose page asks for the new password. Neither channel can be
+ * opened by merely typing a string, and neither response says whether the
+ * account exists.
  *
- * Reported exactly like that from the product: «از من ایمیل گرفت و یک کد
- * نشانم داد که وارد کردم کار نمی‌کرد، ایمیل هم نیامد.»
- *
- * Now it asks for the phone. The server sends a real password by SMS to a
- * number that must already be *verified*, and nothing sensitive comes back
- * in the response. The response is identical whether or not the account
- * exists, so this page cannot be used to discover who has an account —
- * which is why it says "if that number is registered" rather than
- * "wrong number".
+ * The email path was taken out once, and correctly: no SMTP existed and
+ * every account's email column was empty, so the screen drew a password
+ * nobody could receive. Resend went live on 2026-11-28 and addresses can
+ * be attached and proven from «حساب من», so the path is real again — but
+ * the copy has to say that, or a person with no address on file picks it
+ * and waits for a mail that was never going to be sent.
  */
+type Mode = 'phone' | 'email'
+
 export function ForgotPasswordPage() {
+  const [mode, setMode] = useState<Mode>('phone')
   const [phone, setPhone] = useState('')
+  const [email, setEmail] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState(false)
@@ -41,15 +41,22 @@ export function ForgotPasswordPage() {
     e.preventDefault()
     setError(null)
 
-    const digits = phone.replace(/\D/g, '')
-    if (digits.length < 10) {
-      setError('شمارهٔ موبایل را کامل وارد کنید')
+    if (mode === 'phone') {
+      const digits = phone.replace(/\D/g, '')
+      if (digits.length < 10) {
+        setError('شمارهٔ موبایل را کامل وارد کنید')
+        return
+      }
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setError('ایمیل را کامل و درست بنویسید')
       return
     }
 
     setBusy(true)
     try {
-      await authApi.recover(phone.trim())
+      await authApi.recover(
+        mode === 'phone' ? { phone: phone.trim() } : { email: email.trim() },
+      )
       setDone(true)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'مشکلی پیش آمد')
@@ -69,21 +76,26 @@ export function ForgotPasswordPage() {
             بازیابی رمز عبور
           </h1>
           <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
-            شمارهٔ موبایلی که با آن ثبت‌نام کرده‌اید را بنویسید تا رمز تازه
-            با پیامک برسد.
+            رمز تازه را با پیامک بگیرید، یا پیوند تعیین رمز را به ایمیل
+            تأییدشده‌تان بفرستیم.
           </p>
         </div>
 
         {done ? (
           <div data-motion-item className="space-y-4">
             <div className="rounded-2xl border border-accent/30 bg-accent/10 p-4 text-center">
-              <MessageSquare className="mx-auto size-7 text-accent" aria-hidden="true" />
+              {mode === 'phone'
+                ? <MessageSquare className="mx-auto size-7 text-accent" aria-hidden="true" />
+                : <Mail className="mx-auto size-7 text-accent" aria-hidden="true" />}
               <p className="mt-2 text-sm font-bold text-tide-800">
-                اگر این شماره در پازمارکت ثبت شده باشد، رمز تازه پیامک شد
+                {mode === 'phone'
+                  ? 'اگر این شماره در پازمارکت ثبت شده باشد، رمز تازه پیامک شد'
+                  : 'اگر این ایمیل تأییدشده باشد، پیوند تعیین رمز فرستاده شد'}
               </p>
               <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-                پیامک ممکن است چند دقیقه طول بکشد. با رمز جدید وارد شوید و
-                بعد از «حساب من» رمز دلخواهتان را بگذارید.
+                {mode === 'phone'
+                  ? 'پیامک ممکن است چند دقیقه طول بکشد. با رمز جدید وارد شوید و بعد از «حساب من» رمز دلخواهتان را بگذارید.'
+                  : 'فرستنده «پازمارکت» است. اگر نبود، پوشهٔ هرزنامه را هم ببینید. پیوند یک بار و ۳۰ دقیقه کار می‌کند.'}
               </p>
             </div>
 
@@ -92,8 +104,8 @@ export function ForgotPasswordPage() {
             </Button>
 
             <p className="text-center text-xs text-muted-foreground">
-              پیامک نرسید؟ مطمئن شوید شماره همان است که با آن ثبت‌نام
-              کرده‌اید، و{' '}
+              {mode === 'phone' ? 'پیامک' : 'ایمیل'} نرسید؟ مطمئن شوید همان{' '}
+              {mode === 'phone' ? 'شماره' : 'آدرسی'} است که ثبت کرده‌اید، و{' '}
               <Link to="/support" className="font-bold text-primary hover:underline">
                 به پشتیبانی پیام بدهید
               </Link>
@@ -102,19 +114,62 @@ export function ForgotPasswordPage() {
           </div>
         ) : (
           <form onSubmit={submit} className="space-y-4">
-            <div data-motion-item className="space-y-2">
-              <Label htmlFor="rp">شمارهٔ موبایل</Label>
-              <Input
-                id="rp"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="۰۹۱۲۳۴۵۶۷۸۹"
-                dir="ltr"
-                inputMode="numeric"
-                autoComplete="tel"
-                required
-              />
+            <div data-motion-item className="grid grid-cols-2 gap-2 rounded-2xl bg-muted p-1">
+              <button
+                type="button"
+                onClick={() => { setMode('phone'); setError(null) }}
+                aria-pressed={mode === 'phone'}
+                className={`rounded-xl px-3 py-2 text-sm font-bold transition ${
+                  mode === 'phone'
+                    ? 'bg-background text-foreground shadow-sm'
+                    : 'text-muted-foreground'
+                }`}
+              >
+                پیامک
+              </button>
+              <button
+                type="button"
+                onClick={() => { setMode('email'); setError(null) }}
+                aria-pressed={mode === 'email'}
+                className={`rounded-xl px-3 py-2 text-sm font-bold transition ${
+                  mode === 'email'
+                    ? 'bg-background text-foreground shadow-sm'
+                    : 'text-muted-foreground'
+                }`}
+              >
+                ایمیل
+              </button>
             </div>
+
+            {mode === 'phone' ? (
+              <div data-motion-item className="space-y-2">
+                <Label htmlFor="rp">شمارهٔ موبایل</Label>
+                <Input
+                  id="rp"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="۰۹۱۲۳۴۵۶۷۸۹"
+                  dir="ltr"
+                  inputMode="numeric"
+                  autoComplete="tel"
+                  required
+                />
+              </div>
+            ) : (
+              <div data-motion-item className="space-y-2">
+                <Label htmlFor="re">ایمیل</Label>
+                <Input
+                  id="re"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  dir="ltr"
+                  autoComplete="email"
+                  required
+                />
+              </div>
+            )}
 
             {error && (
               <p data-motion-item role="alert"
@@ -127,8 +182,10 @@ export function ForgotPasswordPage() {
                     className="w-full gap-2" disabled={busy}>
               {busy
                 ? <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                : <MessageSquare className="size-4" aria-hidden="true" />}
-              ارسال رمز با پیامک
+                : mode === 'phone'
+                  ? <MessageSquare className="size-4" aria-hidden="true" />
+                  : <Mail className="size-4" aria-hidden="true" />}
+              {mode === 'phone' ? 'ارسال رمز با پیامک' : 'ارسال پیوند با ایمیل'}
             </Button>
 
             <p className="text-center text-sm text-muted-foreground">
@@ -151,8 +208,8 @@ export function ForgotPasswordPage() {
       {!done && (
         <p data-motion-item className="mt-6 flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
           <PawPrint className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
-          بازیابی فقط با پیامک است، چون ایمیلی برای هیچ حسابی ثبت نشده. اگر
-          شماره‌تان عوض شده، از پشتیبانی بخواهید.
+          بازیابی با ایمیل فقط وقتی کار می‌کند که آدرس را از «حساب من» اضافه و
+          تأیید کرده باشید. اگر شماره‌تان عوض شده، از پشتیبانی بخواهید.
         </p>
       )}
     </div>

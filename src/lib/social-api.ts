@@ -267,22 +267,32 @@ export const authApi = {
     a.remove()
     URL.revokeObjectURL(url)
   },
-  /** رمز موقت می‌گیرد. پاسخ برای حساب ناموجود هم یکسان است. */
   /**
-   * بازیابی رمز — فقط با شمارهٔ موبایل.
+   * بازیابی رمز — پیامک یا ایمیل.
    *
-   * The email variant is gone from the server too: no SMTP exists and no
-   * account has an email, so the old call showed a temporary password on
-   * screen that was never mailed and, for most accounts, was a placeholder
-   * that could not verify. The response still carries no password — the
-   * real one goes by SMS to a verified number.
+   * Two facts are needed either way, and the answer is identical when
+   * neither matches, so this cannot enumerate accounts.
+   *
+   *   · `{ phone }`  → a temporary password by SMS to a *verified* number.
+   *   · `{ email }`  → a single-use link to a *verified* address; the
+   *                    holder chooses the new password on the page it
+   *                    opens, so no password travels in a message.
+   *
+   * The email path was removed once because no SMTP existed and no account
+   * had an address. Both changed on 2026-11-28 — Resend is live and
+   * addresses can be attached and proven from «حساب من».
    */
-  recover: (phone: string) =>
+  recover: (identifier: { phone?: string; email?: string }) =>
     request<{ ok: boolean; message: string }>(
       '/api/auth/recover', {
         method: 'POST',
-        body: JSON.stringify({ phone }),
+        body: JSON.stringify(identifier),
       }),
+  recoverWithEmail: (token: string, password: string) =>
+    request<{ ok: boolean }>('/api/auth/recover/email', {
+      method: 'POST',
+      body: JSON.stringify({ token, password }),
+    }),
   changePassword: (currentPassword: string, newPassword: string) =>
     request<{ ok: boolean; message: string }>('/api/auth/change-password', {
       method: 'POST',
