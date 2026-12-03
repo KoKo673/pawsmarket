@@ -323,13 +323,26 @@ export function CartPage() {
               </div>
             )}
 
-            <Button type="submit" size="lg" className="w-full gap-2"
-                    disabled={invalid || checkout.isPending}>
-              {checkout.isPending
-                ? <Loader2 className="size-4 animate-spin" />
-                : <CreditCard className="size-4" />}
-              پرداخت و ثبت سفارش
-            </Button>
+            {/* ── Once the invoice exists this button must stop working ──
+                The first version left it enabled. A second click re-runs
+                checkout, which creates a SECOND order with its own invoice,
+                and the customer pays twice — exactly the duplicate charge
+                the backend labels and refunds but should never see. The cart
+                is already emptied server-side, so the honest thing to show
+                is the invoice that exists, not another chance to pay. */}
+            {baleInvoice ? (
+              <p className="rounded-xl bg-muted px-3 py-2 text-center text-xs font-semibold text-muted-foreground">
+                سفارش ثبت شده است. برای پرداخت، فاکتور بالا را باز کنید.
+              </p>
+            ) : (
+              <Button type="submit" size="lg" className="w-full gap-2"
+                      disabled={invalid || checkout.isPending}>
+                {checkout.isPending
+                  ? <Loader2 className="size-4 animate-spin" />
+                  : <CreditCard className="size-4" />}
+                پرداخت و ثبت سفارش
+              </Button>
+            )}
 
             <p className="text-center text-[11px] leading-relaxed text-muted-foreground">
               پرداخت در صفحهٔ درگاه انجام می‌شود. سفارش فقط پس از تأیید
