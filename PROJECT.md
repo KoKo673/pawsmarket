@@ -90,3 +90,26 @@
 | یادداشت ویدئوها | `pawsmarket/NOTES-VIDEO-BRIEF-2026-12-02.md` |
 | قواعد عامل هوش مصنوعی | `pawsmarket-serverdash/AI-AGENTS.md` |
 | سیستم طراحی | `pawsmarket/DESIGN-SYSTEM.md` |
+
+### راه‌اندازی بله — سه قدم که مانده
+
+کد کامل است و روی production بالا آمده. برای فروش واقعی:
+
+1. **`BALE_PROVIDER_TOKEN`** را در `/srv/pawsmarket/pawsmarket-serverdash/.env`
+   بگذارید. توکن تست `WALLET-TEST-1111111111111111` است — کار می‌کند ولی
+   `is_sandbox()` آن را می‌شناسد و سفارش را paid نمی‌کند (همان محافظی
+   که زیبال لازم داشت). توکن واقعی از BotFather بله.
+2. **`BALE_BOT_TOKEN`** را هم ست کنید (اگر همان `ALERT_BALE_TOKEN`
+   نیست).
+3. **وب‌هوک را ثبت کنید:**
+   ```
+   curl -X POST https://tapi.bale.ai/bot<BALE_BOT_TOKEN>/setWebhook \
+     -H 'Content-Type: application/json' \
+     -d '{"url":"https://pawsmarket.ir/api/bale/webhook",
+          "secret_token":"<BALE_BOT_TOKEN>"}'
+   ```
+   راز در **هدر** می‌آید، نه مسیر — چون `request_log` مسیر را در Loki
+   می‌نویسد و توکن در لاگ می‌سوخت.
+
+بدون قدم ۳، مشتری می‌تواند پول بدهد و سفارش هرگز paid نشود. این دقیقاً
+همان شکلی است که `verify` نمی‌تواند جبرانش کند.
