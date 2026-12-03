@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { faPrice } from '@/lib/fa'
 import { trackBeginCheckout } from '@/lib/gtag'
-import { shopApi } from '@/lib/shop-api'
+import { GATEWAYS, shopApi, type GatewayName } from '@/lib/shop-api'
 import { useAuthStore } from '@/store/auth.store'
 
 /**
@@ -37,9 +37,12 @@ export function CartPage() {
   const [phone, setPhone] = useState('')
   const [address, setAddress] = useState('')
   const [note, setNote] = useState('')
-  const [gateway, setGateway] = useState<'zibal' | 'zarinpal'>('zibal')
+  const [gateway, setGateway] = useState<GatewayName>('zibal')
   const [deliveryDays, setDeliveryDays] = useState(3)
   const [error, setError] = useState<string | null>(null)
+  // Bale's invoice link, shown instead of a redirect — see onSuccess.
+  const [baleInvoice, setBaleInvoice] = useState<string | null>(null)
+  const [baleOrderId, setBaleOrderId] = useState<number | null>(null)
 
   // Prefill from the account so a signed-in customer does not retype
   // their own name on a phone.
@@ -83,8 +86,26 @@ export function CartPage() {
       // order was refused (409 on a moved price) there is no checkout to
       // begin, and the funnel would be counting one that never started.
       if (cart.data) trackBeginCheckout(cart.data)
-      // The gateway owns the next screen. Nothing here is "paid" until it
-      // sends the customer back and the server verifies.
+
+      // ── Bale never sends the browser back ─────────────────────────
+      // Zibal and ZarinPal return the buyer to /order/result themselves,
+      // so navigating away IS the handoff. Bale does not: the invoice
+      // opens in Bale's web client, the money is taken inside the
+      // messenger, and the confirmation reaches the server by webhook.
+      // There is no return URL and no result page to land on.
+      //
+      // So Bale does NOT navigate here. The customer gets the link and
+      // keeps this tab, where the notice explains where the order will
+      // show up. Navigating straight to the invoice would work too, but
+      // then the tab is gone and the sentence explaining what happens
+      // next would never be read — while the order sits at `pending`
+      // until a webhook this customer cannot see settles it.
+      if (res.gateway === 'bale') {
+        setError(null)
+        setBaleInvoice(res.redirect_url)
+        setBaleOrderId(res.order_id)
+        return
+      }
       window.location.href = res.redirect_url
     },
     onError: (err: unknown) => {
@@ -261,10 +282,7 @@ export function CartPage() {
 
             <fieldset className="space-y-2 pt-2">
               <legend className="text-sm font-bold">درگاه پرداخت</legend>
-              {([
-                ['zibal', 'زیبال'],
-                ['zarinpal', 'زرین‌پال'],
-              ] as const).map(([value, label]) => (
+              {GATEWAYS.map(({ value, label }) => (
                 <label key={value}
                        className="flex cursor-pointer items-center gap-2 rounded-xl border border-border px-3 py-2 text-sm">
                   <input
@@ -281,6 +299,28 @@ export function CartPage() {
               <p role="alert" className="rounded-xl bg-destructive/10 px-3 py-2 text-xs font-semibold text-destructive-text">
                 {error}
               </p>
+            )}
+
+            {/* Bale: no browser return, so this replaces the redirect.
+                The order is saved and `pending`; the link is the only way
+                to pay it, and it is re-openable — the invoice is not
+                single-use until it is actually paid. */}
+            {baleInvoice && (
+              <div role="status"
+                   className="space-y-2 rounded-xl bg-primary/10 px-3 py-3 text-xs">
+                <p className="font-semibold">
+                  سفارش ثبت شد (شمارهٔ {baleOrderId}). فاکتور در بله باز می‌شود.
+                </p>
+                <p>
+                  بعد از پرداخت، وضعیت سفارش در «سفارش‌های من» به
+                  «پرداخت‌شده» تغییر می‌کند. ممکن است چند لحظه طول بکشد؛
+                  لازم نیست صفحه را ببندید.
+                </p>
+                <a href={baleInvoice} target="_blank" rel="noreferrer"
+                   className="inline-block rounded-lg border border-border bg-card px-3 py-2 font-semibold">
+                  باز کردن فاکتور در بله
+                </a>
+              </div>
             )}
 
             <Button type="submit" size="lg" className="w-full gap-2"

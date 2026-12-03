@@ -5,7 +5,7 @@ import { Link, useParams } from 'react-router-dom'
 
 import { Button } from '@/components/ui/button'
 import { faDate, faPrice } from '@/lib/fa'
-import { shopApi } from '@/lib/shop-api'
+import { GATEWAYS, shopApi, type GatewayName } from '@/lib/shop-api'
 import { OrderTimeline } from '@/components/OrderTimeline'
 import { statusLabel } from '@/pages/MyOrdersPage'
 
@@ -115,7 +115,7 @@ export function OrderDetailPage() {
  * دو واژگان مختلف برای یک چیز نبیند.
  */
 function RepayButton({ orderId }: { orderId: number }) {
-  const [gateway, setGateway] = useState<'zibal' | 'zarinpal'>('zibal')
+  const [gateway, setGateway] = useState<GatewayName>('zibal')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -145,11 +145,12 @@ function RepayButton({ orderId }: { orderId: number }) {
         <select
           aria-label="درگاه پرداخت"
           value={gateway}
-          onChange={(e) => setGateway(e.target.value as 'zibal' | 'zarinpal')}
+          onChange={(e) => setGateway(e.target.value as GatewayName)}
           className="rounded-xl border border-border bg-card px-3 py-2 text-sm"
         >
-          <option value="zibal">زیبال</option>
-          <option value="zarinpal">زرین‌پال</option>
+          {GATEWAYS.map((g) => (
+            <option key={g.value} value={g.value}>{g.label}</option>
+          ))}
         </select>
 
         <Button disabled={busy} onClick={go}>

@@ -9,6 +9,27 @@ import { getToken } from '@/lib/social-api'
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
 
+/**
+ * The gateways the shop offers, in ONE place.
+ *
+ * It was a literal union in three files and an `<option>` list in two.
+ * Adding Bale to the backend alone left the customer's only symptom a 422
+ * from a field they never see — so the list lives here now and both
+ * pickers map over it.
+ *
+ * `bale` behaves differently on purpose: it opens Bale's web client,
+ * the buyer pays inside the messenger, and the confirmation arrives by
+ * webhook rather than by the browser returning to us. No `Authority` or
+ * `trackId` comes back, which is why OrderResultPage cannot infer it.
+ */
+export type GatewayName = 'zibal' | 'zarinpal' | 'bale'
+
+export const GATEWAYS: ReadonlyArray<{ value: GatewayName; label: string }> = [
+  { value: 'zibal', label: 'زیبال' },
+  { value: 'zarinpal', label: 'زرین‌پال' },
+  { value: 'bale', label: 'بله (کیف پول)' },
+]
+
 export interface ShopProduct {
   id: number
   slug: string
@@ -196,7 +217,7 @@ export const shopApi = {
     contact_phone: string
     address: string
     note?: string
-    gateway: 'zibal' | 'zarinpal'
+    gateway: GatewayName
     delivery_eta_days: number
   }) =>
     request<{ order_id: number; total_toman: number; gateway: string; redirect_url: string }>(
