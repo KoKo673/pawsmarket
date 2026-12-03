@@ -59,6 +59,9 @@ const ForgotPasswordPage = lazy(() =>
 const SetPasswordPage = lazy(() =>
   import('@/pages/SetPasswordPage')
     .then((m) => ({ default: m.SetPasswordPage })))
+const ResetEmailPage = lazy(() =>
+  import('@/pages/ResetEmailPage')
+    .then((m) => ({ default: m.ResetEmailPage })))
 const StorePage = lazy(() =>
   import('@/pages/StorePage').then((m) => ({ default: m.StorePage })))
 const BookingPage = lazy(() =>
@@ -554,6 +557,14 @@ function AppRoutes() {
               element={
                 <AnimatedPage>
                   <SetPasswordPage />
+                </AnimatedPage>
+              }
+            />
+            <Route
+              path="/reset-email"
+              element={
+                <AnimatedPage>
+                  <ResetEmailPage />
                 </AnimatedPage>
               }
             />

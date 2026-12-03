@@ -50,6 +50,7 @@ const EXACT: Record<string, string> = {
   '/register': 'ثبت‌نام',
   '/forgot': 'بازیابی رمز',
   '/set-password': 'تعیین رمز',
+  '/reset-email': 'بازیابی رمز',
   '/welcome': 'خوش آمدید',
 }
 
