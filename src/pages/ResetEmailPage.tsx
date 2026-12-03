@@ -22,15 +22,15 @@ export function ResetEmailPage() {
     event.preventDefault()
     setError(null)
     if (!token) {
-      setError('پیوند بازیابی ناقص است')
+      setError('این پیوند کامل نیست. لطفاً دوباره از صفحهٔ «فراموشی رمز» درخواست بازیابی بدهید.')
       return
     }
     if (password.length < MIN_LENGTH) {
-      setError(`رمز باید دست‌کم ${MIN_LENGTH} نویسه باشد`)
+      setError(`رمز باید دست‌کم ${MIN_LENGTH} نویسه باشد؛ رمزی تازه و بلندتر انتخاب کنید.`)
       return
     }
     if (password !== confirm) {
-      setError('دو رمز با هم یکی نیستند')
+      setError('دو رمز با هم یکی نیستند؛ هر دو را یکسان وارد کنید.')
       return
     }
 
@@ -39,7 +39,8 @@ export function ResetEmailPage() {
       await authApi.recoverWithEmail(token, password)
       setDone(true)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'پیوند نامعتبر یا منقضی شده است')
+      setError(err instanceof Error ? err.message
+          : 'این پیوند معتبر نیست یا منقضی شده است؛ برای گرفتن پیوند تازه از صفحهٔ «فراموشی رمز» دوباره درخواست بدهید.')
     } finally {
       setBusy(false)
     }
