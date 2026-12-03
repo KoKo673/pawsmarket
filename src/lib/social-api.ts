@@ -293,6 +293,14 @@ export const authApi = {
       method: 'POST',
       body: JSON.stringify({ token, password }),
     }),
+  // The verification link's other half. `/api/auth/email/verify` existed
+  // and was reachable; the page that POSTs to it did not, so every
+  // confirmation mail in production led to a 404.
+  verifyEmail: (token: string) =>
+    request<{ ok: boolean; email: string }>('/api/auth/email/verify', {
+      method: 'POST',
+      body: JSON.stringify({ token }),
+    }),
   changePassword: (currentPassword: string, newPassword: string) =>
     request<{ ok: boolean; message: string }>('/api/auth/change-password', {
       method: 'POST',

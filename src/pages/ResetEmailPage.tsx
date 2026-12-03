@@ -54,7 +54,7 @@ export function ResetEmailPage() {
           </span>
           <h1 className="mt-4 text-2xl font-extrabold tracking-tight">بازیابی رمز عبور</h1>
           <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
-            رمز تازهٔ حساب Koko را انتخاب کنید.
+            رمز تازهٔ حساب پازمارکت را انتخاب کنید.
           </p>
         </div>
 
