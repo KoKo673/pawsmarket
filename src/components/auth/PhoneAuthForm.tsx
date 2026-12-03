@@ -42,6 +42,13 @@ export function PhoneAuthForm() {
 
   // شمارش معکوس ارسال دوباره — ۶۰ ثانیه، همان که در طرح بود.
   const [resendIn, setResendIn] = useState(0)
+  // CAPTCHA state. `challenge` is what the server handed us; `answer` is
+  // what the person typed. Both null when the deployment has it off — the
+  // form must look identical in that case, not show an empty box.
+  const [challenge, setChallenge] = useState<
+    { id: string; image_b64: string; image_mime: string } | null
+  >(null)
+  const [answer, setAnswer] = useState('')
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
   useEffect(() => {
@@ -69,13 +76,33 @@ export function PhoneAuthForm() {
          کد ورود می‌فرستد، و اگر نداشته باشد کد ثبت‌نام. یعنی کاربر
          لازم نیست بداند حساب دارد یا نه — و همین «نمی‌داند» همان چیزی
          است که شمارش شماره را غیرممکن می‌کند. */
-      await authApi.otpRequest(normalised, 'signup')
+      await authApi.otpRequest(
+        normalised,
+        'signup',
+        challenge && answer ? { id: challenge.id, answer } : undefined,
+      )
       setStage('code')
       setCode('')
       setResendIn(60)
       setNotice(`کد به ${formatPhoneForDisplay(normalised)} فرستاده شد`)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'ارسال کد انجام نشد')
+      // 428 is the server asking for a puzzle rather than refusing. Fetch
+      // one and stay on this screen — the message alone would leave the
+      // customer with a form they cannot submit, which is the dead end
+      // `test_shop.py` complains about elsewhere.
+      const message = err instanceof Error ? err.message : ''
+      if (/کد تصویر|428/.test(message) || message.includes('پیش‌نیاز')) {
+        const fresh = await authApi.captchaNew()
+        if (fresh) {
+          setChallenge(fresh)
+          setAnswer('')
+          setError('برای ارسال دوباره، پاسخ تصویر را وارد کنید')
+        } else {
+          setError(message)
+        }
+      } else {
+        setError(message || 'ارسال کد انجام نشد')
+      }
     } finally {
       setBusy(false)
     }
@@ -138,9 +165,38 @@ export function PhoneAuthForm() {
             )}
           </div>
 
+          {/*
+            The puzzle only exists once the server has asked for one. It is
+            rendered from data, never from an <img src> URL, and the answer
+            is posted with the next request — so a person who solves it and
+            clicks again succeeds without a second round trip.
+          */}
+          {challenge && (
+            <div className="space-y-2 rounded-2xl border border-border bg-muted/40 p-3">
+              <Label htmlFor="otp-captcha" className="text-xs">
+                برای ادامه، عدد تصویر را وارد کنید
+              </Label>
+              <img
+                alt="کد امنیتی"
+                className="mx-auto rounded-lg border border-border"
+                src={`data:${challenge.image_mime};base64,${challenge.image_b64}`}
+              />
+              <Input
+                id="otp-captcha"
+                value={answer}
+                onChange={(e) => setAnswer(e.target.value)}
+                inputMode="numeric"
+                dir="ltr"
+                autoComplete="off"
+                placeholder="پاسخ"
+              />
+            </div>
+          )}
+
           {error && <ErrorLine message={error} />}
 
-          <Button type="submit" size="lg" className="w-full gap-2" disabled={busy || !phoneOk}>
+          <Button type="submit" size="lg" className="w-full gap-2"
+                  disabled={busy || !phoneOk || (!!challenge && !answer.trim())}>
             {busy ? <Loader2 className="size-4 animate-spin" /> : <ArrowRight className="size-4" />}
             دریافت کد
           </Button>

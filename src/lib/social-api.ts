@@ -321,11 +321,39 @@ export const authApi = {
    * کاربر تازه است یا نه؛ تنها `is_new` در پاسخ `verify` این را
    * می‌گوید، و فقط بعد از تأیید موفق کد.
    */
-  otpRequest: (phone: string, purpose: 'signup' | 'login') =>
+  /**
+   * درخواست کد — با کپچای اختیاری.
+   *
+   * سرور از **درخواست دوم** به یک شماره کپچا می‌خواهد (پاسخ ۴۲۸).
+   * اولی هرگز، چون مشتری واقعی که یک بار کد می‌خواهد نباید معما ببیند.
+   * `captcha` فقط وقتی فرستاده می‌شود که کاربر واقعاً حلش کرده باشد.
+   */
+  otpRequest: (
+    phone: string,
+    purpose: 'signup' | 'login',
+    captcha?: { id: string; answer: string },
+  ) =>
     request<{ ok: boolean; message: string }>('/api/auth/otp/request', {
       method: 'POST',
-      body: JSON.stringify({ phone, purpose }),
+      body: JSON.stringify({
+        phone,
+        purpose,
+        ...(captcha ? { captcha_id: captcha.id, captcha_answer: captcha.answer } : {}),
+      }),
     }),
+
+  /** یک چالش تازه. `null` یعنی کپچا در این استقرار خاموش است. */
+  captchaNew: async () => {
+    try {
+      return await request<{
+        id: string; image_b64: string; image_mime: string; expires_in: number
+      }>('/api/auth/captcha/new')
+    } catch {
+      // 503 یعنی «پیکربندی نشده». این خطا نباید فرم را بشکند؛ فقط
+      // یعنی معما نشان داده نمی‌شود و سرور هم از این کلاینت نمی‌خواهد.
+      return null
+    }
+  },
   /** آیا این نام کاربری آزاد است؟ — برای بازخورد زنده در فرم ثبت‌نام. */
   usernameAvailable: (username: string) =>
     request<{ available: boolean; reason: 'taken' | 'reserved' | 'format' | null }>(
