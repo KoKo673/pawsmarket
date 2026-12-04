@@ -309,7 +309,16 @@ export function CartPage() {
               <div role="status"
                    className="space-y-2 rounded-xl bg-primary/10 px-3 py-3 text-xs">
                 <p className="font-semibold">
-                  سفارش ثبت شد (شمارهٔ {baleOrderId}). فاکتور در بله باز می‌شود.
+                  سفارش ثبت شد (شمارهٔ {baleOrderId}).
+                </p>
+                {/* ── The invoice arrives IN the chat, not on a page ──
+                    Bale has no web invoice page, so the button opens the
+                    bot and the invoice is sent there. Saying «فاکتور در
+                    بله باز می‌شود» made a customer expect a page and look
+                    for one; the button now says what actually happens. */}
+                <p>
+                  روی دکمه بزنید تا گفتگوی بازو در بله باز شود. فاکتور همان‌جا
+                  برایتان فرستاده می‌شود؛ کافی است دکمهٔ «پرداخت» را بزنید.
                 </p>
                 <p>
                   بعد از پرداخت، وضعیت سفارش در «سفارش‌های من» به
@@ -318,7 +327,7 @@ export function CartPage() {
                 </p>
                 <a href={baleInvoice} target="_blank" rel="noreferrer"
                    className="inline-block rounded-lg border border-border bg-card px-3 py-2 font-semibold">
-                  باز کردن فاکتور در بله
+                  باز کردن بازوی پازمارکت در بله
                 </a>
               </div>
             )}
