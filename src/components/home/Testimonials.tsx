@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { BadgeCheck } from 'lucide-react'
 
+import { faDigits } from '@/lib/fa'
+
 // Same base every other module uses; there is no http.ts in this project.
 const API = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
 
@@ -87,7 +89,7 @@ export function Testimonials() {
                   and every clause below is a column. */}
               {t.paid_orders === 1
                 ? 'یک سفارش ثبت‌شده'
-                : `${t.paid_orders} سفارش ثبت‌شده`}
+                : `${faDigits(t.paid_orders)} سفارش ثبت‌شده`}
               {t.products.length > 0 && (
                 <> · {t.products.slice(0, 2).join('، ')}</>
               )}

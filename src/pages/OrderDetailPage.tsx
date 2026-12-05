@@ -5,7 +5,7 @@ import { Link, useParams } from 'react-router-dom'
 
 import { Button } from '@/components/ui/button'
 import { toPersianDigits } from '@/components/auth/phone'
-import { faDate, faPrice } from '@/lib/fa'
+import { faDate, faDigits, faPrice } from '@/lib/fa'
 import { GATEWAYS, shopApi, type GatewayName } from '@/lib/shop-api'
 import { OrderTimeline } from '@/components/OrderTimeline'
 import { statusLabel } from '@/pages/MyOrdersPage'
@@ -52,7 +52,7 @@ export function OrderDetailPage() {
   return (
     <Shell>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-lg font-extrabold">سفارش #{o.id}</h2>
+        <h2 className="text-lg font-extrabold">سفارش #{faDigits(o.id)}</h2>
         <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-bold">
           {statusLabel(o.status)}
         </span>

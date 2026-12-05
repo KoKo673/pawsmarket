@@ -10,7 +10,7 @@ import { StoryBar } from '@/components/social/StoryBar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { faDigits } from '@/lib/fa'
+import { faDate, faDigits } from '@/lib/fa'
 import { mediaUrl, socialApi } from '@/lib/social-api'
 import { useAuthStore } from '@/store/auth.store'
 
@@ -174,7 +174,11 @@ export function PetProfilePage() {
               {p.birth_date && (
                 <span className="inline-flex items-center gap-1">
                   <Cake className="size-3.5 text-primary" />
-                  {p.birth_date}
+                  {/* `faDate`, not the raw column. `birth_date` is an ISO
+                      string from the database (`2023-05-01`), so the page
+                      was showing a Gregorian date in Latin digits inside a
+                      Persian page — and Jalali is what the owner reads. */}
+                  {faDate(p.birth_date)}
                 </span>
               )}
               <span className="inline-flex items-center gap-1">

@@ -1,6 +1,8 @@
 import { PawPrint } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
+import { faDigits } from '@/lib/fa'
+
 /**
  * فوتر با فقط لینک‌های واقعی — هیچ مقصد ساختگی یا href="#" نیست.
  * لینک‌های دسته‌بندی از کوئری‌ست ring (?preset=…) استفاده می‌کنند تا
@@ -109,7 +111,10 @@ export function Footer() {
       </div>
 
       <div className="border-t border-border/60 py-5 text-center text-xs text-muted-foreground">
-        © {new Date().getFullYear()} پازمارکت · هر چیزی که حیوانتان لازم دارد، نزدیک خانه‌تان.
+        {/* `faDigits`: the rest of the footer is Persian, and «© ۲۰۲۶»
+            belongs with it. A Latin «2026» beside a Jalali site is the
+            same mismatch that put a Latin phone number in a Persian box. */}
+        © {faDigits(new Date().getFullYear())} پازمارکت · هر چیزی که حیوانتان لازم دارد، نزدیک خانه‌تان.
       </div>
     </footer>
   )

@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { digitsOnly, normalisePhone, toPersianDigits } from '@/components/auth/phone'
-import { faPrice } from '@/lib/fa'
+import { faDigits, faPrice } from '@/lib/fa'
 import { trackBeginCheckout } from '@/lib/gtag'
 import { GATEWAYS, shopApi, type GatewayName } from '@/lib/shop-api'
 import { useAuthStore } from '@/store/auth.store'
@@ -250,7 +250,7 @@ export function CartPage() {
                     >
                       <Minus className="size-3.5" />
                     </Button>
-                    <span className="min-w-6 text-center text-sm font-bold">{it.qty}</span>
+                    <span className="min-w-6 text-center text-sm font-bold">{faDigits(it.qty)}</span>
                     <Button
                       type="button" size="icon" variant="ghost" className="size-11"
                       aria-label="زیاد کردن"
@@ -399,7 +399,7 @@ export function CartPage() {
                            checked={deliveryDays === d}
                            onChange={() => setDeliveryDays(d)}
                            className="sr-only" />
-                    {d} روز کاری
+                    {faDigits(d)} روز کاری
                   </label>
                 ))}
               </div>
@@ -434,7 +434,7 @@ export function CartPage() {
               <div role="status"
                    className="space-y-2 rounded-xl bg-primary/10 px-3 py-3 text-xs">
                 <p className="font-semibold">
-                  سفارش ثبت شد (شمارهٔ {baleOrderId}).
+                  سفارش ثبت شد (شمارهٔ {faDigits(baleOrderId ?? 0)}).
                 </p>
                 {/* ── The invoice arrives IN the chat, not on a page ──
                     Bale has no web invoice page, so the button opens the

@@ -64,10 +64,13 @@ export function StepLocation({ draft, update }: StepProps) {
           </Button>
         </div>
 
+        {/* The person filling this form is an owner posting their pet, not
+            a developer. «geography(Point, 4326) برای PostGIS» was the
+            database column type printed at them — it told them nothing
+            they could act on. What they need to know is the one thing the
+            form checks: that the pin has to be on the map. */}
         <p className="text-xs text-muted-foreground">
-          برای ثبت نقطه روی نقشه کلیک کنید؛ مختصات به‌صورت
-          <code className="mx-1 rounded bg-muted px-1.5 py-0.5 text-[11px] font-bold">geography(Point, 4326)</code>
-          برای PostGIS ذخیره می‌شود.
+          نقطه‌ی دقیق محل را روی نقشه بزنید تا آگهی روی نقشه دیده شود.
         </p>
 
         <div className="isolate-map relative h-80 w-full overflow-hidden rounded-2xl border border-border shadow-soft">

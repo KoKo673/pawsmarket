@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { faDigits } from '@/lib/fa'
 import { mediaUrl, socialApi, type FollowListItem } from '@/lib/social-api'
 
 const SPECIES_FA: Record<string, string> = {
@@ -56,7 +57,7 @@ export function FollowListPage() {
         {!query.isLoading && !query.isError && (
           <p className="mt-1.5 text-sm text-muted-foreground">
             {items.length > 0
-              ? `${items.length} مورد`
+              ? `${faDigits(items.length)} مورد`
               : 'موردی برای نمایش نیست'}
           </p>
         )}

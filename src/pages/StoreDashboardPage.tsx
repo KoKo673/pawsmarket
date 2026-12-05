@@ -71,6 +71,9 @@ const TABS: { key: Status; label: string }[] = [
 ]
 
 const FA_MONTH = new Intl.DateTimeFormat('fa-IR', { day: 'numeric', month: 'long' })
+// Day-of-month alone, Jalali. `day.getDate()` is Gregorian and disagreed
+// with the Jalali month header above the same week strip.
+const FA_DAY = new Intl.DateTimeFormat('fa-IR', { day: 'numeric' })
 const FA_WEEKDAY = new Intl.DateTimeFormat('fa-IR', { weekday: 'long' })
 const FA_TIME = (d: Date) =>
   `${faDigits(d.getHours())}:${faDigits(String(d.getMinutes()).padStart(2, '0'))}`
@@ -638,7 +641,15 @@ function WeekCalendar({ token, onDecide }: {
                   : isFriday ? 'bg-muted/60 text-muted-foreground'
                   : 'text-muted-foreground'}`}>
                   <p className="text-[11px] font-bold">{DAY_FA[i]}</p>
-                  <p className="text-[10px] tabular-nums">{faDigits(day.getDate())}</p>
+                  {/* ── Jalali day, not `getDate()` ────────────────────
+                      The header above formats the month with `FA_MONTH`
+                      (`fa-IR`, i.e. Jalali), while this line printed the
+                      GREGORIAN day-of-month. On 2026-12-05 the header said
+                      «آذر تا دی» and the cells numbered 1..7 from a
+                      Gregorian month — two calendars in one week strip.
+                      `FA_DAY.format(day)` gives the Jalali day in Persian
+                      digits, matching the header. */}
+                  <p className="text-[10px] tabular-nums">{FA_DAY.format(day)}</p>
                 </div>
                 <ul className="space-y-1.5">
                   {list.length === 0 && (

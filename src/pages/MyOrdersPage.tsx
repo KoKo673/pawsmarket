@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 
 import { Button } from '@/components/ui/button'
-import { faDate, faPrice } from '@/lib/fa'
+import { faDate, faDigits, faPrice } from '@/lib/fa'
 import { shopApi } from '@/lib/shop-api'
 import { useAuthStore } from '@/store/auth.store'
 
@@ -79,7 +79,7 @@ export function MyOrdersPage() {
           <li key={o.id}
               className="rounded-2xl border border-border bg-card p-4">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <span className="text-sm font-bold">سفارش #{o.id}</span>
+              <span className="text-sm font-bold">سفارش #{faDigits(o.id)}</span>
               <StatusPill status={o.status} />
             </div>
 

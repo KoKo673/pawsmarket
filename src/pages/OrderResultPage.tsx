@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 
 import { Button } from '@/components/ui/button'
+import { faDigits } from '@/lib/fa'
 import { trackPurchase } from '@/lib/gtag'
 import { shopApi } from '@/lib/shop-api'
 
@@ -112,7 +113,7 @@ export function OrderResultPage() {
             </span>
             <h1 className="mt-4 text-2xl font-extrabold">پرداخت تأیید شد</h1>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              سفارش شما ثبت شد{orderId ? ` (شمارهٔ ${orderId})` : ''}. تأمین
+              سفارش شما ثبت شد{orderId ? ` (شمارهٔ ${faDigits(orderId)})` : ''}. تأمین
               و ارسال را از همین‌جا پیگیری می‌کنیم.
             </p>
             <div className="mt-6 flex flex-col gap-2 sm:flex-row">
