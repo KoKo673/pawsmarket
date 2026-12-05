@@ -23,6 +23,13 @@ const NAV_LINKS = [
   { to: '/pets', label: 'حیوانات' },
   { to: '/adoption', label: 'سرپرستی' },
   { to: '/bookings', label: 'نوبت‌ها' },
+  // ── سفارش‌های من ─────────────────────────────────────────────────
+  // The page existed, the route existed, and there was no link to it
+  // anywhere in the site. A customer who paid had no way to find what
+  // they bought — measured 2026-12-05: a real purchase completed and the
+  // buyer reported «نتونستم بخش سفارش‌های من رو پیدا کنم». A page nobody
+  // can reach is not a feature.
+  { to: '/orders', label: 'سفارش‌های من' },
 ]
 
 /**
