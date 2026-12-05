@@ -289,6 +289,11 @@ function Row({ row }: { row: SourcingRow }) {
                       لینک فروشنده ثبت نشده — دستی تهیه شود
                     </span>
                   )}
+                  {/* Freeze this product's price while the operator buys
+                      it. Before this button the sync could move the price
+                      out from under an order that was already paid; the
+                      `pinned` column existed but nothing could set it. */}
+                  <PinLine productId={line.product_id} />
                 </li>
               ))}
             </ul>
@@ -296,6 +301,25 @@ function Row({ row }: { row: SourcingRow }) {
         </div>
       )}
     </li>
+  )
+}
+
+/** دکمهٔ «قفل قیمت» برای یک قلم. خاموش = قیمت با سینک حرکت می‌کند. */
+function PinLine({ productId }: { productId: number }) {
+  const [pinned, setPinned] = useState(false)
+  const pin = useMutation({
+    mutationFn: () => adminApi.pinProduct(productId, !pinned),
+    onSuccess: (r) => setPinned(r.pinned),
+  })
+  return (
+    <button
+      type="button"
+      onClick={() => pin.mutate()}
+      disabled={pin.isPending}
+      className="mt-1 text-[11px] font-semibold text-muted-foreground hover:text-primary"
+    >
+      {pinned ? '🔒 قیمت قفل شد — برای آزاد کردن بزنید' : 'قفل کردن قیمت این محصول'}
+    </button>
   )
 }
 

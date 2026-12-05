@@ -327,6 +327,18 @@ export const adminApi = {
     call<{ sent: boolean; order_id: number }>(
       `/api/admin/orders/${id}/notify`, { method: 'POST', body: '{}' }),
 
+  /* Freeze (or release) a product's price so the daily sync stops moving
+     it. `marketplace_products.pinned` was read by the sync but nothing in
+     production could set it — a guard no one could arm. `our_price` is
+     optional and only meaningful when pinning. */
+  pinProduct: (id: number, pinned: boolean, ourPrice?: number) =>
+    call<{ ok: boolean; product_id: number; pinned: boolean }>(
+      `/api/admin/products/${id}/pin`,
+      { method: 'POST',
+        body: JSON.stringify(ourPrice != null
+          ? { pinned, our_price: ourPrice }
+          : { pinned }) }),
+
   syncRuns: (limit = 20) =>
     call<{ items: SyncRun[] }>(`/api/admin/sync-runs?limit=${limit}`),
 
