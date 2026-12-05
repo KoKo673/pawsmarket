@@ -23,6 +23,26 @@
     />
     <title>پازمارکت — حیوانات و لوازم نزدیک شما</title>
 
+    <!-- ── canonical ──────────────────────────────────────────────────
+         A single-page app serves index.html for every route, so a crawler
+         that finds /shop?preset=cats, /shop?sort=price and /shop all get
+         identical HTML with no signal that they are the same page. Google
+         then treats the filtered/sorted URLs as duplicate content of each
+         other and splits ranking across them.
+
+         `page-title.ts` already calls `document.title` the "one place to
+         read what a route is called" and lists a sitemap as a consumer —
+         but a canonical is the other half of that and was missing.
+         Measured 2026-12-05: `rel="canonical"` did not appear anywhere in
+         index.html or the 343 prerendered pages.
+
+         This is the base tag. `page-title.ts` updates it per route after
+         mount (see `setCanonical`), so a detail page's canonical is its
+         own path, not the catalogue's. Before React runs, every route
+         declares itself canonical — which is harmless and correct for the
+         home page the crawler sees first. -->
+    <link rel="canonical" href="https://pawsmarket.ir/" />
+
     <!-- ── Social preview (og: / twitter:) ─────────────────────────────
          Without these a link pasted into Telegram, WhatsApp or X showed a
          bare URL with no title and no picture — measured 2026-11-21: zero

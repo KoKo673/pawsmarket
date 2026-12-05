@@ -268,6 +268,19 @@ function AppRoutes() {
     const title = titleForPath(location.pathname)
     if (title) document.title = title
 
+    // The canonical is the other half of "one route, one identity". A SPA
+    // serves identical HTML for /shop, /shop?preset=cats and
+    // /shop?sort=price; without a canonical Google treats them as
+    // duplicates and splits ranking. This points each route at its own
+    // query-free path — the search and sort params are views of one page,
+    // not different pages. `page-title.ts`'s own docstring names a sitemap
+    // as a consumer of this table; a canonical is the same consumer.
+    const canonical = document.querySelector('link[rel="canonical"]')
+    if (canonical) {
+      canonical.setAttribute(
+        'href', `https://pawsmarket.ir${location.pathname}`)
+    }
+
     // `page_title` is read after the line above on purpose: GA4 should
     // record the title the visitor's tab shows, not the shell's.
     trackPageView(location.pathname, title ?? undefined)
