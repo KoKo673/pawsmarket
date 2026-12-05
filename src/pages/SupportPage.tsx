@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { digitsOnly } from '@/components/auth/phone'
 import { faDigits } from '@/lib/fa'
 import { getToken } from '@/lib/social-api'
 import { useAuthStore } from '@/store/auth.store'
@@ -311,7 +312,7 @@ function NewTicket({ signedIn, onCreated }: { signedIn: boolean; onCreated: () =
   }
 
   const invalid = form.subject.trim().length < 4 || form.body.trim().length < 10
-    || form.contact_name.trim().length < 2 || form.contact_phone.replace(/\D/g, '').length < 8
+    || form.contact_name.trim().length < 2 || digitsOnly(form.contact_phone).length < 8
 
   return (
     <form

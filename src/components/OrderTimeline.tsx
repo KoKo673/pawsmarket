@@ -57,19 +57,33 @@ export interface TimelineOrder {
   status: string
   created_at: string
   paid_at: string | null
+  /** هر سه از سرور می‌آیند (مهاجرت ۰۰۴۳). `null`/غایب یعنی نرسیده. */
+  sourcing_at?: string | null
   shipped_at?: string | null
+  delivered_at?: string | null
   tracking_code?: string | null
   tracking_carrier?: string | null
   delivery_eta_days?: number | null
 }
 
-/** تاریخِ هر مرحله، تا جایی که می‌دانیم. `null` یعنی نرسیده. */
+/**
+ * تاریخِ هر مرحله، تا جایی که می‌دانیم. `null` یعنی نرسیده.
+ *
+ * پیش از مهاجرت ۰۰۴۳ «آماده‌سازی» و «تحویل شد» هیچ ستونی نداشتند و این
+ * تابع برای هر دو `null` برمی‌گرداند — یعنی مسیری پنج‌مرحله‌ای که دو
+ * نقطه‌اش بی‌تاریخ بود. مشتری می‌دید «تحویل شد» ولی نمی‌دانست کِی.
+ *
+ * Fallbacks فقط برای ردیف‌های قدیمی‌اند (سفارش‌هایی که پیش از ستون‌ها
+ * تحویل شدند): «آماده‌سازی» به تاریخ پرداخت تکیه می‌کند چون در جریان
+ * عادی بلافاصله بعدش می‌آید، و «تحویل» به تاریخ ارسال چون آخرین لنگر
+ * شناخته‌شده است. برای سفارش‌های تازه ستون واقعی موجود است.
+ */
 function dateFor(order: TimelineOrder, key: OrderStatus): string | null {
   if (key === 'pending') return order.created_at
   if (key === 'paid') return order.paid_at
+  if (key === 'sourcing') return order.sourcing_at ?? order.paid_at ?? null
   if (key === 'shipped') return order.shipped_at ?? null
-  // تأمین و تحویل تاریخ جدا ندارند؛ تاریخ ارسال نزدیک‌ترین لنگر است.
-  if (key === 'delivered') return null
+  if (key === 'delivered') return order.delivered_at ?? order.shipped_at ?? null
   return null
 }
 

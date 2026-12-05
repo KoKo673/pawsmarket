@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { digitsOnly, normalisePhone, toPersianDigits } from '@/components/auth/phone'
 import { faPrice } from '@/lib/fa'
 import { trackBeginCheckout } from '@/lib/gtag'
 import { GATEWAYS, shopApi, type GatewayName } from '@/lib/shop-api'
@@ -23,6 +24,26 @@ import { useAuthStore } from '@/store/auth.store'
  * that differs from what this page showed is a real event, not a glitch,
  * and its message is surfaced rather than swallowed.
  */
+/**
+ * سی و یک استان ایران. یک فهرست بسته، چون این تنها جایی است که لازم است.
+ *
+ * پیش از این هیچ فیلد استانی نبود و اپراتور باید استان را از دل پاراگراف
+ * آزاد آدرس حدس می‌زد. فهرست استان‌ها ثابت است، پس یک `<select>` است نه
+ * یک فیلد متن — یک انتخاب از فهرست را نمی‌شود غلط تایپ کرد.
+ *
+ * شهر عمداً در این فهرست نیست: فهرست کاملی از شهرهای ایران در این پروژه
+ * وجود ندارد و یک فهرست ناقص مشتری را مجبور می‌کند نزدیک‌ترین شهر غلط را
+ * انتخاب کند.
+ */
+const PROVINCES = [
+  'آذربایجان شرقی', 'آذربایجان غربی', 'اردبیل', 'اصفهان', 'البرز',
+  'ایلام', 'بوشهر', 'تهران', 'چهارمحال و بختیاری', 'خراسان جنوبی',
+  'خراسان رضوی', 'خراسان شمالی', 'خوزستان', 'زنجان', 'سمنان',
+  'سیستان و بلوچستان', 'فارس', 'قزوین', 'قم', 'کردستان', 'کرمان',
+  'کرمانشاه', 'کهگیلویه و بویراحمد', 'گلستان', 'گیلان', 'لرستان',
+  'مازندران', 'مرکزی', 'هرمزگان', 'همدان', 'یزد',
+]
+
 export function CartPage() {
   const queryClient = useQueryClient()
   const user = useAuthStore((s) => s.user)
@@ -33,23 +54,48 @@ export function CartPage() {
     enabled: !!user,
   })
 
-  const [name, setName] = useState('')
+  // ── نام و نام خانوادگی جدا ────────────────────────────────────────
+  // This used to be ONE field («نام و نام خانوادگی»). A shipping label
+  // prints the two separately, and an operator reading «علی رضایی» in a
+  // single box has to guess which half is which — measured 2026-12-05,
+  // when the owner could not address a real parcel from the order row.
+  const [firstName, setFirstName] = useState('')
+  const [lastName, setLastName] = useState('')
   const [phone, setPhone] = useState('')
+  // ── اطلاعاتی که باربری می‌خواهد ────────────────────────────────────
+  // None of these existed. `address` alone is free text and a postal code
+  // cannot be parsed out of it without guessing — and a wrong guess sends
+  // the parcel to the wrong city.
+  const [postalCode, setPostalCode] = useState('')
+  const [province, setProvince] = useState('')
+  const [city, setCity] = useState('')
   const [address, setAddress] = useState('')
   const [note, setNote] = useState('')
-  const [gateway, setGateway] = useState<GatewayName>('zibal')
+  // Bale by default: it is the gateway the first real purchase went
+  // through, and Zibal in production is still its public test account —
+  // `settle_payment` refuses those as sandbox, so a customer who picks it
+  // pays and gets an order that never leaves `pending`.
+  const [gateway, setGateway] = useState<GatewayName>('bale')
   const [deliveryDays, setDeliveryDays] = useState(3)
   const [error, setError] = useState<string | null>(null)
   // Bale's invoice link, shown instead of a redirect — see onSuccess.
   const [baleInvoice, setBaleInvoice] = useState<string | null>(null)
   const [baleOrderId, setBaleOrderId] = useState<number | null>(null)
 
-  // Prefill from the account so a signed-in customer does not retype
-  // their own name on a phone.
+  // Prefill from the account so a signed-in customer does not retype their
+  // own name on a phone. `display_name` is a single string, so it is split
+  // on the first space: everything before it is the first name and
+  // everything after it is the rest. A one-word name fills the first field
+  // and leaves the last empty, which the customer then completes — better
+  // than putting the whole thing in «نام» and leaving «نام خانوادگی» blank
+  // while the form says it is ready.
   useEffect(() => {
-    if (user) {
-      setName((v) => v || user.display_name || user.username || '')
-    }
+    if (!user) return
+    const whole = (user.display_name || user.username || '').trim()
+    if (!whole) return
+    const cut = whole.indexOf(' ')
+    setFirstName((v) => v || (cut === -1 ? whole : whole.slice(0, cut)))
+    setLastName((v) => v || (cut === -1 ? '' : whole.slice(cut + 1).trim()))
   }, [user])
 
   // A failed quantity change or removal used to do nothing at all: the
@@ -72,8 +118,12 @@ export function CartPage() {
 
   const checkout = useMutation({
     mutationFn: () => shopApi.checkout({
-      contact_name: name.trim(),
-      contact_phone: phone.trim(),
+      contact_first_name: firstName.trim(),
+      contact_last_name: lastName.trim(),
+      contact_phone: normalisePhone(phone),
+      postal_code: postalCode.trim(),
+      province: province.trim(),
+      city: city.trim(),
       address: address.trim(),
       note: note.trim() || undefined,
       gateway,
@@ -156,8 +206,17 @@ export function CartPage() {
     )
   }
 
-  const invalid = name.trim().length < 2
-    || phone.replace(/\D/g, '').length < 8
+  // Mirrors `CheckoutIn` exactly. A client rule that is looser than the
+  // server's means the customer taps «پرداخت» and gets a 422 naming a
+  // field; a client rule that is stricter means a valid order is refused
+  // here with no explanation. Both are measured failures in this file's
+  // history, so the two lists are kept side by side on purpose.
+  const invalid = firstName.trim().length < 2
+    || lastName.trim().length < 2
+    || digitsOnly(phone).length < 8
+    || digitsOnly(postalCode).length !== 10
+    || !province.trim()
+    || city.trim().length < 2
     || address.trim().length < 10
 
   return (
@@ -232,21 +291,87 @@ export function CartPage() {
               if (!invalid) checkout.mutate()
             }}
           >
-            <div className="space-y-1.5">
-              <Label htmlFor="c-name">نام و نام خانوادگی</Label>
-              <Input id="c-name" value={name} onChange={(e) => setName(e.target.value)}
-                     autoComplete="name" required />
+            {/* ── گیرنده ────────────────────────────────────────────────
+                Two fields, not one. A carrier's label prints the family
+                name on its own line, and an operator who gets «علی رضایی»
+                in one box has to guess where the split is. */}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="c-first">نام</Label>
+                <Input id="c-first" value={firstName}
+                       onChange={(e) => setFirstName(e.target.value)}
+                       autoComplete="given-name" required />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="c-last">نام خانوادگی</Label>
+                <Input id="c-last" value={lastName}
+                       onChange={(e) => setLastName(e.target.value)}
+                       autoComplete="family-name" required />
+              </div>
             </div>
+
             <div className="space-y-1.5">
               <Label htmlFor="c-phone">شماره تماس</Label>
-              <Input id="c-phone" value={phone} onChange={(e) => setPhone(e.target.value)}
-                     inputMode="numeric" dir="ltr" autoComplete="tel" required />
+              {/* Persian digits shown, Latin sent. `dir="ltr"` because a
+                  phone number reads left-to-right; the DISPLAYED digits are
+                  Persian because that is what the rest of the page is and
+                  what a Persian keyboard produces. Both were inconsistent
+                  before: the field showed Latin and silently discarded
+                  Persian input. */}
+              <Input id="c-phone" value={toPersianDigits(phone)}
+                     onChange={(e) => setPhone(digitsOnly(e.target.value).slice(0, 11))}
+                     inputMode="numeric" dir="ltr" autoComplete="tel"
+                     placeholder="۰۹۱۲۳۴۵۶۷۸۹" required />
             </div>
+
+            {/* ── استان و شهر ───────────────────────────────────────────
+                A `<select>` for the province because the list is closed and
+                known; a text field for the city because a complete list of
+                Iranian cities is not something this project has, and a
+                partial list forces the customer to pick the nearest WRONG
+                city — worse than typing the right one. */}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="c-province">استان</Label>
+                <select
+                  id="c-province" value={province} required
+                  onChange={(e) => setProvince(e.target.value)}
+                  className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm"
+                >
+                  <option value="">انتخاب کنید…</option>
+                  {PROVINCES.map((p) => <option key={p} value={p}>{p}</option>)}
+                </select>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="c-city">شهر</Label>
+                <Input id="c-city" value={city}
+                       onChange={(e) => setCity(e.target.value)}
+                       autoComplete="address-level2" required />
+              </div>
+            </div>
+
             <div className="space-y-1.5">
-              <Label htmlFor="c-addr">نشانی</Label>
+              <Label htmlFor="c-postal">کد پستی</Label>
+              {/* ۱۰ رقم، و همان قاعدهٔ ارقام فارسی. بدون این، باربری بسته
+                  را قبول نمی‌کند و سفارش برمی‌گردد. */}
+              <Input id="c-postal" value={toPersianDigits(postalCode)}
+                     onChange={(e) => setPostalCode(digitsOnly(e.target.value).slice(0, 10))}
+                     inputMode="numeric" dir="ltr" autoComplete="postal-code"
+                     placeholder="۱۰ رقم" required />
+              {postalCode && digitsOnly(postalCode).length !== 10 && (
+                <p className="text-[11px] text-muted-foreground">
+                  کد پستی باید ۱۰ رقم باشد.
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="c-addr">نشانی کامل</Label>
               <textarea
                 id="c-addr" value={address} onChange={(e) => setAddress(e.target.value)}
                 rows={3} required
+                autoComplete="street-address"
+                placeholder="خیابان، کوچه، پلاک، واحد"
                 className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm"
               />
             </div>

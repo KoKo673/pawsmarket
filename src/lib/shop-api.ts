@@ -99,7 +99,10 @@ export interface OrderSummary {
   created_at: string
   paid_at: string | null
   delivery_eta_days: number | null
+  /** تاریخ هر مرحله. پیش از مهاجرت ۰۰۴۳ «آماده‌سازی» و «تحویل» نداشتند. */
+  sourcing_at?: string | null
   shipped_at?: string | null
+  delivered_at?: string | null
   tracking_code?: string | null
   tracking_carrier?: string | null
   /** از سرور، نه از مرورگر — فهرست و صفحهٔ جزئیات باید یک جواب بدهند. */
@@ -113,7 +116,14 @@ export interface OrderSummary {
 
 export interface OrderDetail extends OrderSummary {
   contact_name: string
+  /** جدا از `contact_name` — مهاجرت ۰۰۴۳. `null` برای سفارش‌های قدیمی. */
+  contact_first_name?: string | null
+  contact_last_name?: string | null
   contact_phone: string
+  /** کد پستی ۱۰ رقمی، یا `null` برای سفارش پیش از ۰۰۴۳. */
+  postal_code?: string | null
+  province?: string | null
+  city?: string | null
   address: string
   note: string | null
   items: { qty: number; unit_price: number; name: string }[]
@@ -213,8 +223,12 @@ export const shopApi = {
     request<Cart>(`/api/shop/cart/${itemId}`, { method: 'DELETE' }),
 
   checkout: (input: {
-    contact_name: string
+    contact_first_name: string
+    contact_last_name: string
     contact_phone: string
+    postal_code: string
+    province: string
+    city: string
     address: string
     note?: string
     gateway: GatewayName

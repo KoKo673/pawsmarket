@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
 import { Button } from '@/components/ui/button'
+import { toPersianDigits } from '@/components/auth/phone'
 import { faDate, faPrice } from '@/lib/fa'
 import { GATEWAYS, shopApi, type GatewayName } from '@/lib/shop-api'
 import { OrderTimeline } from '@/components/OrderTimeline'
@@ -68,12 +69,25 @@ export function OrderDetailPage() {
       <dl className="mt-5 space-y-2 rounded-2xl border border-border bg-card p-4 text-sm">
         <Row label="تاریخ ثبت" value={faDate(o.created_at, true)} />
         {o.paid_at && <Row label="تاریخ پرداخت" value={faDate(o.paid_at, true)} />}
+        {o.shipped_at && <Row label="تاریخ ارسال" value={faDate(o.shipped_at, true)} />}
+        {o.delivered_at && <Row label="تاریخ تحویل" value={faDate(o.delivered_at, true)} />}
         {o.delivery_eta_days != null && (
           <Row label="زمان تحویل"
                value={`حدود ${o.delivery_eta_days.toLocaleString('fa-IR')} روز کاری`} />
         )}
         <Row label="نام گیرنده" value={o.contact_name} />
-        <Row label="شماره تماس" value={o.contact_phone} />
+        <Row label="شماره تماس" value={toPersianDigits(o.contact_phone)} />
+        {/* The shipping half of the address. It was never taken at
+            checkout before 2026-12-05, so it is absent on older orders —
+            and an absent row is better than «—» here, because «—» reads
+            as information the customer can act on and it is not. */}
+        {(o.province || o.city) && (
+          <Row label="استان / شهر"
+               value={[o.province, o.city].filter(Boolean).join('، ')} />
+        )}
+        {o.postal_code && (
+          <Row label="کد پستی" value={o.postal_code} />
+        )}
         <Row label="نشانی" value={o.address} />
         {o.note && <Row label="یادداشت" value={o.note} />}
       </dl>
@@ -115,7 +129,13 @@ export function OrderDetailPage() {
  * دو واژگان مختلف برای یک چیز نبیند.
  */
 function RepayButton({ orderId }: { orderId: number }) {
-  const [gateway, setGateway] = useState<GatewayName>('zibal')
+  // Bale, not Zibal. Zibal in production still points at its public test
+  // account (`ZIBAL_MERCHANT=zibal`), so a repay through it would be
+  // refused by `settle_payment`'s sandbox guard — the customer would
+  // complete a whole payment and the order would stay pending. Bale is
+  // the gateway the first real purchase actually went through
+  // (2026-12-05), so it is the default here.
+  const [gateway, setGateway] = useState<GatewayName>('bale')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 

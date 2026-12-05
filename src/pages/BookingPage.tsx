@@ -5,6 +5,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { digitsOnly } from '@/components/auth/phone'
 import { useQuery } from '@tanstack/react-query'
 
 import { fetchNearbyListings } from '@/lib/api'
@@ -147,7 +148,7 @@ export function BookingPage() {
     if (!service) return setError('نوع خدمت را انتخاب کنید')
     if (hour === null) return setError('ساعت مراجعه را انتخاب کنید')
     if (name.trim().length < 2) return setError('نام را بنویسید')
-    const digits = phone.replace(/\D/g, '')
+    const digits = digitsOnly(phone)
     if (digits.length < 8) return setError('شماره تماس درست نیست')
 
     setBusy(true)

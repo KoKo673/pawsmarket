@@ -129,8 +129,14 @@ export interface SourcingRow {
   total_toman: string
   contact_name: string
   contact_phone: string
+  /** بخش فرستادنی آدرس — مهاجرت ۰۰۴۳. `null` برای سفارش‌های قدیمی. */
+  province: string | null
+  city: string | null
+  postal_code: string | null
   address: string
   paid_at: string | null
+  /** پر می‌شود وقتی اپراتور «ارسال شد» می‌زند — برای «چند روز در راه بوده». */
+  shipped_at?: string | null
   hours_since_paid: number | null
 }
 

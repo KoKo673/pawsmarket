@@ -6,6 +6,7 @@ import { useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { digitsOnly } from '@/components/auth/phone'
 import { readUtm } from '@/lib/campaign'
 
 /**
@@ -220,10 +221,10 @@ function ClaimForm({ store, onBack }: { store: StoreHit; onBack: () => void }) {
     )
   }
 
-  const nidDigits = form.national_id.replace(/\D/g, '')
+  const nidDigits = digitsOnly(form.national_id)
   const invalid =
     form.name.trim().length < 2 ||
-    form.phone.replace(/\D/g, '').length < 8 ||
+    digitsOnly(form.phone).length < 8 ||
     nidDigits.length < 8 ||
     form.licence_no.trim().length < 3
 

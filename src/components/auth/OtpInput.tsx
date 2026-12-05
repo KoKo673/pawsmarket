@@ -1,5 +1,6 @@
 import { useRef, type ClipboardEvent, type KeyboardEvent } from 'react'
 
+import { digitsOnly } from '@/components/auth/phone'
 import { cn } from '@/lib/utils'
 
 /**
@@ -52,16 +53,16 @@ export function OtpInput({
   function handleChange(index: number, raw: string) {
     // کاربر ممکن است یک‌جا چند رقم بچسباند (paste از پیامک) — یا یک
     // کاراکتر غیررقمی بزند که باید دور ریخته شود.
-    const digitsOnly = raw.replace(/\D/g, '')
-    if (!digitsOnly) {
+    const digitsOnlyValue = digitsOnly(raw)
+    if (!digitsOnlyValue) {
       setAt(index, '')
       return
     }
-    if (digitsOnly.length > 1) {
-      fill(index, digitsOnly)
+    if (digitsOnlyValue.length > 1) {
+      fill(index, digitsOnlyValue)
       return
     }
-    setAt(index, digitsOnly)
+    setAt(index, digitsOnlyValue)
     // برو به خانهٔ بعد، مگر اینکه آخرین باشد
     if (index < length - 1) refs.current[index + 1]?.focus()
   }
@@ -82,7 +83,7 @@ export function OtpInput({
 
   function handlePaste(e: ClipboardEvent<HTMLInputElement>, index: number) {
     e.preventDefault()
-    const text = e.clipboardData.getData('text').replace(/\D/g, '')
+    const text = digitsOnly(e.clipboardData.getData('text'))
     if (text) fill(index, text.slice(0, length - index))
   }
 

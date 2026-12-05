@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { digitsOnly, normalisePhone, toPersianDigits } from '@/components/auth/phone'
 import { authApi } from '@/lib/social-api'
 
 /**
@@ -42,8 +43,7 @@ export function ForgotPasswordPage() {
     setError(null)
 
     if (mode === 'phone') {
-      const digits = phone.replace(/\D/g, '')
-      if (digits.length < 10) {
+      if (digitsOnly(phone).length < 10) {
         setError('شمارهٔ موبایل را کامل وارد کنید')
         return
       }
@@ -54,8 +54,15 @@ export function ForgotPasswordPage() {
 
     setBusy(true)
     try {
+      // Normalised, not raw. The server has its own normaliser, but sending
+      // «۰۹۱۲…» or «+98912…» as typed means a typo in a separator reaches
+      // the server as a *different* string than the one the account was
+      // registered with — and the answer is the same «اگر ثبت شده باشد»
+      // silence, which looks like success.
       await authApi.recover(
-        mode === 'phone' ? { phone: phone.trim() } : { email: email.trim() },
+        mode === 'phone'
+          ? { phone: normalisePhone(phone) }
+          : { email: email.trim() },
       )
       setDone(true)
     } catch (err) {
@@ -144,10 +151,24 @@ export function ForgotPasswordPage() {
             {mode === 'phone' ? (
               <div data-motion-item className="space-y-2">
                 <Label htmlFor="rp">شمارهٔ موبایل</Label>
+                {/* ── ارقام فارسی، و همان چیزی که دیده می‌شود ────────────
+                    This field used to be `dir="ltr"` with a Persian
+                    placeholder («۰۹۱۲۳۴۵۶۷۸۹») — three contradictions in
+                    one input: the rest of the page is RTL, the placeholder
+                    was Persian, and the caret sat on the wrong side. And
+                    the value a customer typed in Persian digits was thrown
+                    away by `\D` before it was even validated.
+
+                    Now: `dir="ltr"` stays because a phone number reads
+                    left-to-right, but the DIGITS shown are Persian, which
+                    is what an Iranian user types on a Persian keyboard and
+                    what every other phone field in this project shows. The
+                    value is converted back to Latin for the request —
+                    display and wire format are separate decisions. */}
                 <Input
                   id="rp"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
+                  value={toPersianDigits(phone)}
+                  onChange={(e) => setPhone(digitsOnly(e.target.value).slice(0, 11))}
                   placeholder="۰۹۱۲۳۴۵۶۷۸۹"
                   dir="ltr"
                   inputMode="numeric"

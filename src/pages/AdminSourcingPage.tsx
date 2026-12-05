@@ -36,12 +36,20 @@ import { adminApi, type SourcingRow } from '@/lib/admin-api'
 const STATUS_FA: Record<string, string> = {
   paid: 'پرداخت‌شده — منتظر تأمین',
   sourcing: 'در حال تأمین',
+  shipped: 'ارسال‌شده — منتظر تحویل',
 }
 
 /** مرحلهٔ بعدی، و برچسبش. `null` یعنی اینجا آخر خط است. */
 function nextStep(status: string): { to: string; label: string } | null {
   if (status === 'paid') return { to: 'sourcing', label: 'شروع تأمین' }
   if (status === 'sourcing') return { to: 'shipped', label: 'ارسال شد' }
+  // The step that was missing. `ALLOWED` in app/sourcing.py has always
+  // permitted `shipped → delivered`, and nothing in the admin UI could
+  // reach it: an order reached «ارسال شد» and stayed there forever, so a
+  // customer who received the parcel saw «ارسال‌شده» for the rest of
+  // time. The queue also has to keep listing a shipped order, or it falls
+  // out of sight the moment it leaves the warehouse.
+  if (status === 'shipped') return { to: 'delivered', label: 'تحویل شد' }
   return null
 }
 
@@ -115,6 +123,30 @@ function Row({ row }: { row: SourcingRow }) {
           <p className="mt-1 text-xs text-muted-foreground">
             {row.contact_name} · {faDigits(row.contact_phone)}
           </p>
+          {/* ── آنچه باربری می‌خواهد ──────────────────────────────────
+              Before 2026-12-05 this row had one free-text address and no
+              postal code, so the operator had to guess the province and
+              could not fill in a waybill at all. Each piece is its own
+              line now, and a missing postal code says so instead of
+              leaving a gap that looks like a blank field. */}
+          {(row.province || row.city) && (
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {[row.province, row.city].filter(Boolean).join('، ')}
+            </p>
+          )}
+          {row.postal_code ? (
+            // Latin digits on purpose. `faDigits` would render «۱۲۳۴۵»
+            // inside an `ltr` box, and the operator pastes this into a
+            // carrier's form — which accepts 0-9, not ۰-۹. A code that
+            // must be retyped is a code that gets mistyped.
+            <p className="mt-0.5 text-xs text-muted-foreground" dir="ltr">
+              <span className="select-all font-mono">{row.postal_code}</span>
+            </p>
+          ) : (
+            <p className="mt-0.5 text-xs font-semibold text-destructive">
+              کد پستی ثبت نشده — پیش از ارسال از مشتری بگیرید
+            </p>
+          )}
           <p className="mt-0.5 truncate text-xs text-muted-foreground">{row.address}</p>
         </div>
 
