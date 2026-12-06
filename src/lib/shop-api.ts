@@ -22,9 +22,10 @@ const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
  * webhook rather than by the browser returning to us. No `Authority` or
  * `trackId` comes back, which is why OrderResultPage cannot infer it.
  */
-export type GatewayName = 'zibal' | 'zarinpal' | 'bale'
+export type GatewayName = 'zibal' | 'zarinpal' | 'bale' | 'nexpal'
 
 export const GATEWAYS: ReadonlyArray<{ value: GatewayName; label: string }> = [
+  { value: 'nexpal', label: 'نکس‌پال (کارت)' },
   { value: 'zibal', label: 'زیبال' },
   { value: 'zarinpal', label: 'زرین‌پال' },
   { value: 'bale', label: 'بله (کیف پول)' },

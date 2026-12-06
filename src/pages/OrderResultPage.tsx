@@ -23,9 +23,14 @@ export function OrderResultPage() {
   const [message, setMessage] = useState<string | null>(null)
   const [orderId, setOrderId] = useState<number | null>(null)
 
-  // The two gateways name these differently; read whichever is present.
+  // Each gateway names its return param differently; read whichever is
+  // present. Nexpal is identified by `invoiceId` — it is the only handle
+  // its callback ever carries (the token never comes back).
   const gateway = params.get('gateway')
-    || (params.get('Authority') ? 'zarinpal' : params.get('trackId') ? 'zibal' : '')
+    || (params.get('Authority') ? 'zarinpal'
+      : params.get('trackId') ? 'zibal'
+      : params.get('invoiceId') ? 'nexpal'
+      : '')
 
   useEffect(() => {
     const query = params.toString()
