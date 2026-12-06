@@ -138,6 +138,34 @@ export interface SourcingRow {
   /** پر می‌شود وقتی اپراتور «ارسال شد» می‌زند — برای «چند روز در راه بوده». */
   shipped_at?: string | null
   hours_since_paid: number | null
+  /** چند قلم دارد و چندتایش خرید ثبت‌شده — مهاجرت ۰۰۴۴. */
+  lines_total: number
+  lines_bought: number
+}
+
+/** وضعیت تأمین یک سفارش از `/orders/{id}/purchase`. */
+export interface PurchaseLine {
+  product_id: number
+  name: string | null
+  qty: number
+  /** آنچه مشتری داد برای این قلم (qty × unit_price). */
+  sold_toman: number
+  /** آنچه واقعاً پرداختیم، یا `null` اگر هنوز نخریده‌ایم. */
+  cost_toman: number | null
+  bought: boolean
+}
+
+export interface PurchaseSummary {
+  order_id: number
+  lines: PurchaseLine[]
+  bought: number
+  not_bought: number
+  /** هر قلم خریداری شده — تنها وقتی ارسال بی‌هشدار مجاز است. */
+  ready_to_ship: boolean
+  total_sold_toman: number
+  total_cost_toman: number | null
+  /** سود واقعی (sold − cost)؛ `null` تا وقتی چیزی خریده نشده. */
+  margin_toman: number | null
 }
 
 export interface SyncRun {
@@ -307,6 +335,8 @@ export const adminApi = {
     id: number,
     status: string,
     tracking?: { code: string; carrier?: string },
+    /** `force` overrides the «not every line is bought» block on a ship. */
+    extra?: { force?: boolean },
   ) =>
     call<{ ok: boolean; from?: string; to?: string; tracking_saved?: boolean }>(
       `/api/admin/orders/${id}/status`,
@@ -317,8 +347,26 @@ export const adminApi = {
           ...(tracking?.code
             ? { tracking_code: tracking.code, tracking_carrier: tracking.carrier ?? '' }
             : {}),
+          ...(extra?.force ? { force: true } : {}),
         }),
       }),
+
+  /* Record what a line was ACTUALLY bought for, from whom, with what
+     reference. Before migration 0044 there was nowhere to put this, so
+     «profit» was forever an estimate and an order whose supplier price
+     rose above the customer's price shipped at a silent loss. */
+  recordPurchase: (
+    id: number,
+    input: { product_id: number; cost_toman: number; supplier_name?: string; supplier_ref?: string; note?: string },
+  ) =>
+    call<{ ok: boolean; sold_toman: number; cost_toman: number; margin_toman: number; margin_pct: number; loss: boolean }>(
+      `/api/admin/orders/${id}/purchase`,
+      { method: 'POST', body: JSON.stringify(input) }),
+
+  /* Per-order sourcing state: each line bought or not, and the real
+     margin. `ready_to_ship` is the server's answer to «may I ship». */
+  purchaseSummary: (id: number) =>
+    call<PurchaseSummary>(`/api/admin/orders/${id}/purchase`),
 
   /* A retry, not a duplicate: the automatic notice runs once at the
      payment callback, and an order that was already paid when Bale was

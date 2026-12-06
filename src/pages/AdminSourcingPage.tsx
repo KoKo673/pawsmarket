@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { AdminNav } from '@/components/AdminNav'
 import { Button } from '@/components/ui/button'
 import { faDigits } from '@/lib/fa'
-import { adminApi, type SourcingRow } from '@/lib/admin-api'
+import { adminApi, type OrderLine, type SourcingRow } from '@/lib/admin-api'
 
 /**
  * صف تأمین — سفارش‌هایی که پولشان رسیده و باید کالا از جایی خریداری شود.
@@ -117,6 +117,15 @@ function Row({ row }: { row: SourcingRow }) {
               <span className="flex items-center gap-1 text-[11px] font-bold text-destructive">
                 <AlertCircle className="size-3" aria-hidden />
                 {waiting(row.hours_since_paid)} منتظر
+              </span>
+            )}
+            {/* چند قلم خریداری شده — تصمیم «آماده ارسال؟» با یک نگاه. */}
+            {row.lines_total > 0 && (
+              <span className={`rounded-md px-1.5 py-0.5 text-[11px] font-bold ${
+                row.lines_bought === row.lines_total
+                  ? 'bg-green-500/10 text-green-700 dark:text-green-400'
+                  : 'bg-amber-500/10 text-amber-700 dark:text-amber-400'}`}>
+                {faDigits(row.lines_bought)}/{faDigits(row.lines_total)} خریداری‌شده
               </span>
             )}
           </div>
@@ -294,6 +303,8 @@ function Row({ row }: { row: SourcingRow }) {
                       out from under an order that was already paid; the
                       `pinned` column existed but nothing could set it. */}
                   <PinLine productId={line.product_id} />
+                  {/* ثبت خرید واقعی — مهاجرت ۰۰۴۴. */}
+                  <BuyLine orderId={row.id} line={line} />
                 </li>
               ))}
             </ul>
@@ -301,6 +312,95 @@ function Row({ row }: { row: SourcingRow }) {
         </div>
       )}
     </li>
+  )
+}
+
+/**
+ * ثبت خرید واقعی یک قلم — از کدام فروشنده، چقدر.
+ *
+ * ── چرا این فرم هست ────────────────────────────────────────────────
+ * «تأمین» فقط تغییر وضعیت نبود؛ کاری که واقعاً رخ می‌دهد این است که
+ * اپراتور به ترب/دیجی‌کالا می‌رود، کالا را می‌خرد و پول می‌دهد. تا
+ * مهاجرت ۰۰۴۴ جایی برای ثبتش نبود: سود تخمین بود، و سفارشی که قیمت
+ * فروشنده‌اش از قیمت مشتری بالاتر رفته بود با ضرر خاموش ارسال می‌شد.
+ *
+ * The margin shows the instant it is saved, and a LOSS is red. That is the
+ * decision point: «این سفارش را با ضرر می‌فرستم یا با مشتری حرف می‌زنم؟»
+ */
+function BuyLine({ orderId, line }: { orderId: number; line: OrderLine }) {
+  const qc = useQueryClient()
+  const [open, setOpen] = useState(false)
+  const [cost, setCost] = useState('')
+  const [supplier, setSupplier] = useState(line.supplier ?? '')
+  const [ref, setRef] = useState('')
+
+  const buy = useMutation({
+    mutationFn: () => adminApi.recordPurchase(orderId, {
+      product_id: line.product_id,
+      cost_toman: Number(cost.replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/\D/g, '')),
+      supplier_name: supplier.trim() || undefined,
+      supplier_ref: ref.trim() || undefined,
+    }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['admin-order', orderId] })
+      qc.invalidateQueries({ queryKey: ['admin-sourcing'] })
+      // Keep the form open so the operator sees the margin of THIS line; a
+      // close would hide the one number they just typed to learn.
+    },
+  })
+
+  const res = buy.data
+  // مبلغی که مشتری برای این قلم داد — پیش‌فرض فیلد خرید.
+  const sold = line.qty * Number(line.unit_price)
+
+  return (
+    <div className="mt-1.5 rounded-lg bg-muted/40 px-2 py-1.5">
+      {!open ? (
+        <button type="button" onClick={() => setOpen(true)}
+                className="text-[11px] font-semibold text-primary hover:underline">
+          ثبت خرید این قلم
+        </button>
+      ) : (
+        <form className="flex flex-wrap items-end gap-1.5"
+              onSubmit={(e) => { e.preventDefault(); if (cost) buy.mutate() }}>
+          <label className="text-[11px] font-semibold text-muted-foreground">
+            خرید (تومان)
+            <input value={cost} onChange={(e) => setCost(e.target.value)}
+                   inputMode="numeric" dir="ltr" autoFocus
+                   placeholder={String(sold)}
+                   className="mt-0.5 block w-24 rounded border border-border bg-background px-1.5 py-1 text-xs" />
+          </label>
+          <label className="text-[11px] font-semibold text-muted-foreground">
+            فروشنده
+            <input value={supplier} onChange={(e) => setSupplier(e.target.value)}
+                   className="mt-0.5 block w-28 rounded border border-border bg-background px-1.5 py-1 text-xs" />
+          </label>
+          <label className="text-[11px] font-semibold text-muted-foreground">
+            شمارهٔ سفارش
+            <input value={ref} onChange={(e) => setRef(e.target.value)} dir="ltr"
+                   className="mt-0.5 block w-24 rounded border border-border bg-background px-1.5 py-1 text-xs" />
+          </label>
+          <Button type="submit" size="sm" disabled={!cost || buy.isPending}>
+            {buy.isPending ? <Loader2 className="size-3 animate-spin" /> : <Check className="size-3" />}
+            ثبت
+          </Button>
+        </form>
+      )}
+
+      {res && (
+        <p className={`mt-1 text-[11px] font-bold ${res.loss ? 'text-destructive' : 'text-green-700 dark:text-green-400'}`}>
+          {res.loss ? '⚠ ضرر: ' : 'سود: '}
+          {faDigits(Math.abs(res.margin_toman))} تومان
+          {' '}({faDigits(Math.abs(res.margin_pct))}٪) — فروش {faDigits(res.sold_toman)}،
+          خرید {faDigits(res.cost_toman)}
+        </p>
+      )}
+      {buy.isError && (
+        <p className="mt-1 text-[11px] text-destructive">
+          {(buy.error as Error).message}
+        </p>
+      )}
+    </div>
   )
 }
 
