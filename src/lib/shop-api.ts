@@ -183,6 +183,27 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return res.json() as Promise<T>
 }
 
+/**
+ * Fetch JSON from the CDN door.
+ *
+ * Same contract as `request`, but the response carries
+ * `text/javascript` (that is what makes Arvan cache it), so `res.json()`
+ * is not used — the body is read as text and parsed here. Parsing is the
+ * honest step: a malformed body raises instead of becoming `undefined`.
+ */
+async function cdnRequest<T>(path: string): Promise<T> {
+  const token = getToken()
+  const res = await fetch(`${API_BASE}${path}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    cache: 'default',
+  })
+  if (!res.ok) {
+    throw new Error(`request failed: ${res.status}`)
+  }
+  const text = await res.text()
+  return JSON.parse(text) as T
+}
+
 export const shopApi = {
   /**
    * `sort` is a KEY ('newest' | 'price_asc' | 'price_desc' | 'rating' |
@@ -191,8 +212,19 @@ export const shopApi = {
    * `category` is the two-word group the server derives from the name.
    */
   products: (q = '', limit = 40, offset = 0, sort = 'newest', category = '') =>
-    request<{ total: number; items: ShopProduct[] }>(
-      `/api/shop/products?limit=${limit}&offset=${offset}&sort=${encodeURIComponent(sort)}` +
+    /*
+     * `/catalog/products.js`, not `/api/shop/products`.
+     *
+     * Measured 2026-12-08: ArvanCloud bypasses every /api/ response, so
+     * the 15 KB catalogue was rebuilt by the origin for every visitor on
+     * the busiest page. It caches by FILE EXTENSION — a .txt inside
+     * /assets/ is BYPASSed while a .js at a new path is cached.
+     *
+     * The body is still JSON; only the path's extension changed. It is
+     * fetched as text and parsed, never executed.
+     */
+    cdnRequest<{ total: number; items: ShopProduct[] }>(
+      `/catalog/products.js?limit=${limit}&offset=${offset}&sort=${encodeURIComponent(sort)}` +
       (q ? `&q=${encodeURIComponent(q)}` : '') +
       (category ? `&category=${encodeURIComponent(category)}` : ''),
     ),
