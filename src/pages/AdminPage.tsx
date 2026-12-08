@@ -8,6 +8,7 @@ import { useQuery } from '@tanstack/react-query'
 import { AdminNav } from '@/components/AdminNav'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { ActivityCalendar } from '@/components/admin/ActivityCalendar'
 import { faDigits } from '@/lib/fa'
 import {
   adminApi, type AdminOrderDetail, type AdminUser, type SyncRun,
@@ -586,6 +587,11 @@ function TrafficTab() {
         <Stat label="بازدیدکنندهٔ یکتا" value={totalVisitors} />
         <Stat label="ربات" value={totalBots} />
       </div>
+
+      <section>
+        <h2 className="mb-2 text-sm font-bold">تقویم فعالیت</h2>
+        <ActivityCalendar days={data.daily} />
+      </section>
 
       <section>
         <h2 className="mb-2 text-sm font-bold">روز به روز</h2>

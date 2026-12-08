@@ -80,6 +80,30 @@ const DATE_TIME = new Intl.DateTimeFormat('fa-IR', {
   dateStyle: 'medium', timeStyle: 'short',
 })
 
+/**
+ * اجزای تاریخ شمسی: [سال, ماه, روز] به عدد لاتین.
+ *
+ * `faDate` یک رشتهٔ آماده می‌دهد — برای نمایش خوب است، ولی تقویم به عدد
+ * نیاز دارد تا خانه‌ها را بچیند. `Intl` با تقویم `persian` همین را
+ * می‌دهد بدون هیچ کتابخانهٔ اضافه.
+ *
+ * Measured: `new Date('2026-12-08')` is UTC midnight; reading it with
+ * `formatToParts` in the local zone would show the previous day west of
+ * Greenwich. The parts are read in `UTC` on purpose, because the API's
+ * `day` column is a date, not an instant.
+ */
+const PERSIAN_PARTS = new Intl.DateTimeFormat('en-US-u-ca-persian', {
+  year: 'numeric', month: 'numeric', day: 'numeric', timeZone: 'UTC',
+})
+
+export function toJalali(iso: string): [number, number, number] {
+  const d = new Date(`${iso}T00:00:00Z`)
+  if (Number.isNaN(d.getTime())) return [0, 0, 0]
+  const parts = PERSIAN_PARTS.formatToParts(d)
+  const num = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? 0)
+  return [num('year'), num('month'), num('day')]
+}
+
 export function faDate(iso: string, withTime = false): string {
   const d = new Date(iso)
   // An unparseable timestamp must not render "Invalid Date" in Persian.
