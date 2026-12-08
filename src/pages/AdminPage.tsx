@@ -190,13 +190,23 @@ function Stat({ label, value, tone, plain }: {
 const ORDER_STATUSES = ['', 'pending', 'paid', 'sourcing', 'shipped',
                         'delivered', 'cancelled', 'refunded'] as const
 
+/** One page of the admin tables. Same value as AdminStoresPage. */
+const PAGE = 30
+
 function OrdersTab() {
   const [status, setStatus] = useState('')
   const [openId, setOpenId] = useState<number | null>(null)
+  // The total was honest and the list was not: `X سفارش` reported every
+  // order while the page could only ever show the first 50. That is the
+  // same 797/51 lie as /shop, in the panel instead of the storefront —
+  // `adminApi.orders` has taken `offset` all along and nothing passed it.
+  const [page, setPage] = useState(0)
   const q = useQuery({
-    queryKey: ['admin', 'orders', status],
-    queryFn: () => adminApi.orders(status),
+    queryKey: ['admin', 'orders', status, page],
+    queryFn: () => adminApi.orders(status, PAGE, page * PAGE),
+    placeholderData: (prev) => prev,
   })
+  const pageCount = Math.max(1, Math.ceil((q.data?.total ?? 0) / PAGE))
 
   return (
     <div className="space-y-4">
@@ -205,7 +215,7 @@ function OrdersTab() {
           <button
             key={s || 'all'}
             type="button"
-            onClick={() => setStatus(s)}
+            onClick={() => { setStatus(s); setPage(0) }}
             aria-pressed={status === s}
             className={`rounded-full border px-3 py-1.5 text-xs font-bold transition-colors ${
               status === s
@@ -273,6 +283,26 @@ function OrdersTab() {
               </li>
             ))}
           </ul>
+
+          {pageCount > 1 && (
+            <nav aria-label="صفحه‌های سفارش‌ها"
+                 className="flex items-center justify-center gap-3">
+              <Button variant="outline" size="sm"
+                      disabled={page === 0 || q.isFetching}
+                      onClick={() => setPage((n) => Math.max(0, n - 1))}>
+                صفحهٔ قبل
+              </Button>
+              <span className="text-xs font-bold" aria-live="polite">
+                {new Intl.NumberFormat('fa-IR').format(page + 1)} /{' '}
+                {new Intl.NumberFormat('fa-IR').format(pageCount)}
+              </span>
+              <Button variant="outline" size="sm"
+                      disabled={page + 1 >= pageCount || q.isFetching}
+                      onClick={() => setPage((n) => Math.min(pageCount - 1, n + 1))}>
+                صفحهٔ بعد
+              </Button>
+            </nav>
+          )}
         </>
       )}
     </div>
@@ -357,15 +387,21 @@ function StatusBadge({ status }: { status: string }) {
 function UsersTab() {
   const [term, setTerm] = useState('')
   const [submitted, setSubmitted] = useState('')
+  // Same debt as the orders tab: `X کاربر` counts every account and the
+  // list was the first 50 of them. A search resets to page 1, because
+  // staying on page 4 of a one-page result reads as "no such user".
+  const [page, setPage] = useState(0)
   const q = useQuery({
-    queryKey: ['admin', 'users', submitted],
-    queryFn: () => adminApi.users(submitted),
+    queryKey: ['admin', 'users', submitted, page],
+    queryFn: () => adminApi.users(submitted, PAGE, page * PAGE),
+    placeholderData: (prev) => prev,
   })
+  const pageCount = Math.max(1, Math.ceil((q.data?.total ?? 0) / PAGE))
 
   return (
     <div className="space-y-4">
       <form
-        onSubmit={(e) => { e.preventDefault(); setSubmitted(term.trim()) }}
+        onSubmit={(e) => { e.preventDefault(); setSubmitted(term.trim()); setPage(0) }}
         className="flex gap-2"
       >
         <Input
@@ -421,6 +457,26 @@ function UsersTab() {
               </tbody>
             </table>
           </div>
+
+          {pageCount > 1 && (
+            <nav aria-label="صفحه‌های کاربران"
+                 className="flex items-center justify-center gap-3">
+              <Button variant="outline" size="sm"
+                      disabled={page === 0 || q.isFetching}
+                      onClick={() => setPage((n) => Math.max(0, n - 1))}>
+                صفحهٔ قبل
+              </Button>
+              <span className="text-xs font-bold" aria-live="polite">
+                {new Intl.NumberFormat('fa-IR').format(page + 1)} /{' '}
+                {new Intl.NumberFormat('fa-IR').format(pageCount)}
+              </span>
+              <Button variant="outline" size="sm"
+                      disabled={page + 1 >= pageCount || q.isFetching}
+                      onClick={() => setPage((n) => Math.min(pageCount - 1, n + 1))}>
+                صفحهٔ بعد
+              </Button>
+            </nav>
+          )}
         </>
       )}
     </div>
