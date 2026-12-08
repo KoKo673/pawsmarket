@@ -110,3 +110,25 @@ export function faDate(iso: string, withTime = false): string {
   if (Number.isNaN(d.getTime())) return '—'
   return (withTime ? DATE_TIME : DATE_ONLY).format(d)
 }
+
+/**
+ * A URL that is safe to put in an `href`, or undefined.
+ *
+ * Scraped values reach an anchor in the admin sourcing page: `supplier_url`
+ * comes from Torob, so it is attacker-influenceable input rendered on a
+ * page an operator opens while logged in. React does not sanitise an href
+ * scheme — `<a href="javascript:...">` runs on click — so the check is here.
+ *
+ * The backend rejects non-http(s) on write (`catalog_sync._http_url`), but
+ * rows written before that guard are still in the database, so the render
+ * path keeps its own check. Defence in depth, not duplication: one stops
+ * new bad rows, the other stops existing ones from executing.
+ */
+export function safeHref(url?: string | null): string | undefined {
+  if (!url) return undefined
+  const s = url.trim()
+  // Control characters are how ` javascript:` and `java\tscript:` get past
+  // a naive startsWith — the browser strips them before parsing the scheme.
+  if (/[\u0000-\u001f]/.test(s.slice(0, 12))) return undefined
+  return /^https?:\/\//i.test(s) ? s : undefined
+}

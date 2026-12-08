@@ -4,7 +4,7 @@ import { useState } from 'react'
 
 import { AdminNav } from '@/components/AdminNav'
 import { Button } from '@/components/ui/button'
-import { faDigits } from '@/lib/fa'
+import { faDigits, safeHref } from '@/lib/fa'
 import { adminApi, type OrderLine, type SourcingRow } from '@/lib/admin-api'
 
 /**
@@ -284,9 +284,9 @@ function Row({ row }: { row: SourcingRow }) {
                   </span>
                   {/* The supplier link is the whole point of this screen: it
                       is what turns "a paid order" into "go buy this here". */}
-                  {line.supplier_url ? (
+                  {safeHref(line.supplier_url) ? (
                     <a
-                      href={line.supplier_url}
+                      href={safeHref(line.supplier_url)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="mt-0.5 block truncate text-primary underline"
