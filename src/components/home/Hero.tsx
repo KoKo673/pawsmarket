@@ -3,10 +3,9 @@ import { MapPin, PawPrint, ShieldCheck, Sparkles } from 'lucide-react'
 
 import { QuickFilters } from '@/components/home/QuickFilters'
 import { SearchBar } from '@/components/home/SearchBar'
-import { useQuery } from '@tanstack/react-query'
+import { useHomeProducts } from '@/components/home/ProductRail'
 
 import { useNearbyListings } from '@/hooks/use-listings'
-import { shopApi } from '@/lib/shop-api'
 import { faDigits } from '@/lib/fa'
 import { localImageSrcSet } from '@/lib/img'
 import { asset } from '@/lib/utils'
@@ -33,11 +32,12 @@ export function Hero() {
   // The shop's own stock, from the endpoint that owns it. `useNearbyListings`
   // deliberately returns no products — that list is other shops' scraped
   // inventory — so counting it here would either be zero or a lie.
-  const { data: shop } = useQuery({
-    queryKey: ['hero-product-count'],
-    queryFn: () => shopApi.products('', 1),
-    staleTime: 5 * 60_000,
-  })
+  //
+  // Reads the rail's cache instead of asking the server a second time.
+  // `['hero-product-count']` fetched `limit=1` of the same endpoint while
+  // the rail fetched `limit=40`: two keys, two requests, same catalogue.
+  // Measured 2026-12-10 — four product requests on one first load.
+  const { data: shop } = useHomeProducts()
   const productCount = shop?.total ?? 0
 
   return (

@@ -29,11 +29,27 @@ import { shopApi, type ShopProduct } from '@/lib/shop-api'
  */
 const STEP = 8
 
-export function ProductRail() {
-  const { data, isLoading, isError } = useQuery({
+/**
+ * The home page's product list, shared by the rail and the hero's count.
+ *
+ * Two `useQuery` calls with different keys made the same HTTP request.
+ * Measured 2026-12-10 on Fast 3G: `/catalog/products.js` went out **four**
+ * times on one first load — twice from this component and twice from
+ * `Hero`'s `['hero-product-count']`, each duplicated by its zero
+ * `staleTime`. One key, one cache entry, one request; the hero reads
+ * `total` and the rail reads `items`.
+ */
+export function useHomeProducts() {
+  return useQuery({
     queryKey: ['home-products'],
     queryFn: () => shopApi.products('', 40),
+    staleTime: 5 * 60_000,
+    gcTime: 10 * 60_000,
   })
+}
+
+export function ProductRail() {
+  const { data, isLoading, isError } = useHomeProducts()
 
   const [extra, setExtra] = useState(0)
   const gridRef = useRef<HTMLUListElement | null>(null)

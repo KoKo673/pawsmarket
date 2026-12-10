@@ -44,14 +44,25 @@ export function Testimonials() {
   const q = useQuery({
     queryKey: ['shop-testimonials'],
     queryFn: async () => {
-      const r = await fetch(`${API}/api/shop/testimonials`)
+      const r = await fetch(`${API}/api/shop/testimonials`,
+                            { headers: { Accept: 'application/json' } })
       if (!r.ok) throw new Error(`testimonials ${r.status}`)
+      // Same trap as the catalogue door: a 200 carrying index.html parses
+      // as an exception, and `retry: 1` fetched it a second time ~1s later.
+      // Measured 2026-12-10 in the network panel.
+      const ct = r.headers.get('content-type') || ''
+      if (ct.includes('text/html')) {
+        const e = new Error('testimonials answered HTML, not JSON')
+        ;(e as Error & { permanent?: boolean }).permanent = true
+        throw e
+      }
       return (await r.json()) as { items: Testimonial[]; error?: boolean }
     },
     // Ten minutes: a new paid order is not going to arrive between two page
     // views, and this must never be the thing that slows the home page.
     staleTime: 10 * 60_000,
-    retry: 1,
+    retry: (n, err) =>
+      !(err as { permanent?: boolean })?.permanent && n < 1,
   })
 
   if (q.data?.error) {

@@ -201,7 +201,31 @@ async function cdnRequest<T>(path: string): Promise<T> {
     throw new Error(`request failed: ${res.status}`)
   }
   const text = await res.text()
-  return JSON.parse(text) as T
+
+  // ── A 200 whose body is the SPA, not JSON ───────────────────────
+  // Measured 2026-12-10: when this path is not served by the API, the
+  // nginx fallback answers `/catalog/` with index.html — status 200,
+  // content-type text/html, 6.9 KB. `JSON.parse` then throws, and
+  // react-query's `retry: 1` fires a *second* request about a second
+  // later. That second fetch is what the "site is slow" report looked
+  // like in the network panel: two catalogue downloads, neither usable.
+  //
+  // Checking the type first turns it into one clear error. It is also
+  // marked non-retryable, because the server will answer identically.
+  const ct = res.headers.get('content-type') || ''
+  if (ct.includes('text/html')) {
+    const err = new Error(
+      `catalog door answered HTML, not JSON (${path}) — the API route is ` +
+      'not mounted at this path')
+    ;(err as Error & { permanent?: boolean }).permanent = true
+    throw err
+  }
+  try {
+    return JSON.parse(text) as T
+  } catch {
+    throw new Error(
+      `catalog door returned a body that is not JSON (${path}), ${text.length} bytes`)
+  }
 }
 
 export const shopApi = {

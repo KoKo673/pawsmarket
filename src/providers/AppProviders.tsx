@@ -13,7 +13,16 @@ export function AppProviders({ children }: PropsWithChildren) {
       new QueryClient({
         defaultOptions: {
           queries: {
-            retry: 1,
+            // One retry covers a blip; it must not cover a permanent answer.
+            // Measured 2026-12-10: a route answering `200 text/html` made
+            // `JSON.parse` throw, the retry fired ~1s later, and the network
+            // panel showed the same catalogue download twice. Retrying a
+            // server that will answer identically is pure latency on a
+            // phone, which is what "the site is slow" turned out to be.
+            retry: (failureCount, error) => {
+              if ((error as { permanent?: boolean })?.permanent) return false
+              return failureCount < 1
+            },
             refetchOnWindowFocus: false,
           },
         },
