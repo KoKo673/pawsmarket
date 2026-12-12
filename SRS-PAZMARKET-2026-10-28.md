@@ -7232,3 +7232,87 @@ crashed شده بود، ولی قفلش با بسته شدن پروسه آزاد
 **کمی بعد:** `torob-mcp` هم به namespace قدیمی بک‌اند اشاره می‌کرد (پس از
 recreate)، که من با `deploy-torob-mcp.sh` ترمیم کردم و تأیید کردم
 `tools/list` روی `127.0.0.1:8787/mcp` **HTTP 200 با ۱۹ ابزار** می‌دهد.
+
+### ۶۱٫۹ شش چرخهٔ import — و یک خطای کاذب که نباید «رفع» شود (۲۰۲۶-۱۲-۱۲)
+
+`archify` روی همین ریپو اجرا شد: **۱ خطا، ۷ هشدار، ۲۰ اطلاع** از ۹۲ فایل
+و ۶۴۶ تابع. دنبال کردن خطا **شش** چرخه پیدا کرد، نه سه‌تا — ابزار دو تا
+را ندید چون `sms` و وندورهایش را در یک بسته ادغام می‌کند.
+
+| چرخه | ریشهٔ واقعی |
+|---|---|
+| `providers/kavenegar ↔ providers/sms` | `SmsError` در `sms.py` بود؛ هر وندور `sms` را import می‌کرد فقط برای یک کلاس خطا |
+| `providers/sms ↔ sms_email` | همان علت |
+| `providers/sms ↔ sms_ippanel` | همان علت |
+| `main ↔ request_log` | `record_unhandled` در `main.py` بود؛ middleware مجبور بود برگردد |
+| `catalog_sync → pageviews → admin → catalog_sync` | `purge_older` داخل یک **router** بود؛ job روزانه به `routers/` دست پایین دراز می‌کرد |
+
+**همه با import داخل تابع زنده بودند.** کار می‌کردند — ولی هر کسی که آن
+import را به بالای فایل می‌برد (تغییری که هیچ بازبینی‌ای علامتش نمی‌زند)،
+برنامه را در زمان راه‌اندازی می‌شکست، و شکست به **ترتیب بارگذاری** بند
+بود.
+
+**رفع — جابه‌جایی نام مشترک، نه shim:**
+
+| چه چیزی | به کجا | چرا |
+|---|---|---|
+| `SmsError` | `app/providers/errors.py` | صفر import داخلی |
+| ردیابی خطا | `app/error_tracking.py` | `main.py` ۱۳۸ خط کوتاه‌تر |
+| `purge_older` | `app/retention.py` | صفر وابستگی HTTP |
+| `price_authority` | `app/providers/` | خالص؛ فقط یک provider و یک caller سطح‌اپ |
+| `mcp_stdio` | `app/providers/` | تنها `DigikalaSource` استفاده می‌کند |
+
+`from .sms import SmsError` هنوز کار می‌کند: `sms.py` کلاس را import و
+re-export می‌کند، پس **یک تعریف** هست نه دو (قاعدهٔ ۴ CLAUDE.md).
+
+**نتیجهٔ archify روی همان درخت:** هشدار ۷ → ۴.
+
+**و آن یک خطای باقی‌مانده، کاذب است** — عمداً «رفع» نشد:
+
+```
+coupling/cycle — 2 modules depend on each other at package level:
+                 app → app/routers → app
+```
+
+این قاعده پوشه‌ها را مقایسه می‌کند، پس هر `app/*.py → app/routers/*.py` را
+با هر `app/routers/*.py → app/*.py` یکی می‌کند — حتی وقتی دو طرف
+**فایل‌های کاملاً متفاوت** باشند. واقعیت:
+
+```
+app/main.py     → app/routers/*      (مونت کردن routerها — الزامی)
+app/routers/*.py → app/db.py         (استفاده از دیتابیس — الزامی)
+```
+
+**هیچ router ای `app/main.py` را import نمی‌کند.** پس حلقه‌ای نیست، و
+«رفعش» یعنی یا router مونت نکن، یا به router اجازهٔ دیتابیس نده. هر دو
+مسخره‌اند.
+
+> **نگهبان:** `test_app_to_routers_is_a_package_warning_not_a_cycle` همین
+> دلیل را pin می‌کند و **اگر روزی router ای واقعاً `main.py` را import
+> کند قرمز می‌شود** — یعنی دقیقاً لحظه‌ای که خطای archify واقعی شده.
+> با mutation ثابت شد که قرمز می‌شود.
+
+**تست مستقل:** `tests/test_no_import_cycles.py` گراف را با `ast` می‌سازد
+— پس کد را می‌سنجد نه خروجی یک اجرای قدیمی. **شش چرخه گزارش داد؛ صفر
+مانده.** هر شش با file:line دستی تأیید شدند **قبل** از هر جابه‌جایی.
+
+**یک چیز که خودم خراب کردم و برگرداندم:** اولین تلاش برای استخراج
+`recover()` با یک dedent ساده، تابع را در هم شکست و `SyntaxError` داد.
+`git stash` زدم، برگشتم، و این بار با مرزهای AST (`node.body[].lineno /
+end_lineno`) و `body_of()` کار کردم. **درس:** جابه‌جایی بلوک کد با
+تطبیق رشته‌ای روی indentation انجام نمی‌شود؛ با AST انجام می‌شود.
+
+**و یک چیز که خودم خراب کردم و رفعش کردم:** `sudo git bundle` و
+`sudo git log` که برای بکاپ برنچ زدم، **۳۸۳ آبجکت** در `.git/objects` را
+مال root کرد. دیپلوی بعدی شکست:
+
+```
+error: insufficient permission for adding an object to repository database .git/objects
+fatal: unpack-objects failed
+```
+
+با `sudo chown -R paw:paw .git` رفع شد. **درس:** روی آن سرور، هر فرمان
+git که `sudo` می‌خواهد باید با `sudo -n git -C ... ` و **همان کاربر**
+اجرا شود، نه اینکه بعداً مالکیت را برگردانیم — چون تا وقتی برنگردانده
+شده، هر دیپلوی در سکوت شکست می‌خورد و خودِ `deploy.sh` فقط «درخت git
+عوض نشد» را می‌بیند، نه علت را.
