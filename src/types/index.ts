@@ -18,7 +18,10 @@ export type Species = 'dog' | 'cat' | 'rabbit' | 'bird' | 'fish' | 'small' | 'ot
 
 export type ProductCategory = 'food' | 'toy' | 'health' | 'accessories' | 'grooming'
 
-export type StoreCategory = 'shop' | 'vet' | 'groomer' | 'shelter' | 'cafe' | 'boarding'
+// The four service categories are پناهگاه / پانسیون / آرایشگاه / دامپزشکی.
+// 'cafe' is gone: no fetch script produces it and production has zero
+// rows, so it was a value the type allowed and nothing could create.
+export type StoreCategory = 'shop' | 'vet' | 'groomer' | 'shelter' | 'boarding'
 
 /** Categorical medical flags shown on pet detail cards. */
 export type MedicalFlag = 'vaccinated' | 'sterilized' | 'microchipped' | 'needs-care' | 'checkup-due'

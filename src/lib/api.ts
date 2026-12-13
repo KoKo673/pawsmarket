@@ -241,7 +241,10 @@ function inferStoreCategory(name: string, address: string): StoreCategory {
   if (/(groom|آرایش|bath|حمام|استایل)/.test(s)) return 'groomer'
   if (/(shelter|پناهگاه|rescue|مهربانی)/.test(s)) return 'shelter'
   if (/(پانسیون|هتل|hotel|boarding)/.test(s)) return 'boarding'
-  if (/(cafe|کافه)/.test(s)) return 'cafe'
+  // A pet café is a shop here, not a fifth service category — the product
+  // has four (پناهگاه / پانسیون / آرایشگاه / دامپزشکی). Returning 'cafe'
+  // for one put a value in the database that nothing else understood: the
+  // filter set did not include it, so such a place matched no chip.
   return 'shop'
 }
 
@@ -617,8 +620,23 @@ async function getStoresRaw(origin: GeoPoint, filters: Filters): Promise<RawRow[
  */
 
 
-/** A store we list as a place, not as something to buy from. */
-const SERVICE_CATEGORIES = new Set(['vet', 'groomer', 'boarding', 'shelter', 'cafe'])
+/**
+ * A store we list as a place, not as something to buy from.
+ *
+ * Exactly four, per the operator's definition (2026-12-13): «مراکز خدماتی
+ * عبارتند از این 4 دسته: پناهگاه - پانسیون - آرایشگاه و دامپزشکی».
+ *
+ * `cafe` used to be in this set. It was never real: production carries
+ * zero rows with that category, and no fetch script produces one, so the
+ * only thing it did was let a category that cannot occur count as a
+ * service centre. Removed rather than left as a harmless extra — a set
+ * that says five things when the product has four is how a filter ends up
+ * showing nothing for a chip somebody adds later.
+ *
+ * `shop` is deliberately absent: a pet shop sells goods, so it appears
+ * under products, not on the services map.
+ */
+const SERVICE_CATEGORIES = new Set(['vet', 'groomer', 'boarding', 'shelter'])
 function isServiceStore(row: RawRow): boolean {
   return SERVICE_CATEGORIES.has(String(row.category ?? ''))
 }
