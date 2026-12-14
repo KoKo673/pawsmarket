@@ -35,6 +35,11 @@ import time
 import urllib.parse
 import urllib.request
 
+
+def log(msg):
+    """Progress to stdout, flushed — the run is watched through a log file."""
+    print(msg, flush=True)
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.environ.get("GMAPS_OUT") or os.path.join(HERE, "gmaps_places.json")
 CDP = os.environ.get("GMAPS_CDP") or "http://127.0.0.1:9340"
@@ -108,11 +113,7 @@ class Browser:
                                            "returnByValue": True})
         return (r.get("result") or {}).get("result", {}).get("value")
 
-    def cards(self, query, wait=4.5, rounds=8):
-        self._send("Page.navigate", {"url":
-                   "https://www.google.com/maps/search/" +
-                   urllib.parse.quote(query)})
-        time.sleep(wait)
+    def _scrape(self, rounds):
         return self.ev("""(async () => {
           const rail = document.querySelector('div[role="feed"]');
           if (rail) {
@@ -135,6 +136,56 @@ class Browser:
           }
           return out;
         })()""" % rounds) or []
+
+    def _ready(self):
+        """True when Maps has finished loading: either a result rail with
+        cards in it, or Maps' own "no results" text.
+
+        A spinner is neither. The operator watched a browser sit on the
+        spinner for minutes, reloaded by hand, and the full result set
+        appeared — so "no rail yet" and "no results" must not look the same
+        to the collector. It did, and every district that stalled was
+        recorded as empty.
+        """
+        return self.ev("""(() => {
+          const cards = document.querySelectorAll('a[href*="/maps/place/"]');
+          if (cards.length > 0) return true;
+          const t = document.body ? document.body.innerText : '';
+          return /No results found|نتیجه‌ای یافت نشد|نتایجی یافت نشد/.test(t);
+        })()""") is True
+
+    def cards(self, query, wait=4.5, rounds=8):
+        """One search, retried — with a reload — until Maps actually answers.
+
+        The spin-and-hope path this replaces: navigate, sleep 4.5s, scrape.
+        When Maps was slower than 4.5s the scrape found no rail, returned
+        [], and the district was written off as having no businesses. That
+        is a silent false negative, and it is what made the sweep look
+        saturated when it was not.
+        """
+        url = ("https://www.google.com/maps/search/" +
+               urllib.parse.quote(query))
+        self._send("Page.navigate", {"url": url})
+        time.sleep(wait)
+        for attempt in range(1, 5):
+            if self._ready():
+                return self._scrape(rounds)
+            # Still spinning. Alternating a cache-busting reload with a
+            # fresh navigate clears it more reliably than either alone: a
+            # reload reuses Maps' mounted app, a navigate rebuilds it. The
+            # operator cleared a stalled page by hand, and that is a full
+            # reload — not a longer wait on the same spinner.
+            log(f"  stall (attempt {attempt}): {query[:50]}")
+            if attempt % 2:
+                self._send("Page.reload", {"ignoreCache": True})
+            else:
+                self._send("Page.navigate", {"url": url})
+            time.sleep(wait + attempt)
+        # Four attempts and still nothing: scrape once more so a slow page
+        # that finally painted is not thrown away, and let the caller see
+        # whatever is there.
+        log(f"  still not ready after 4 attempts: {query[:50]}")
+        return self._scrape(rounds)
 
 
 def main():
