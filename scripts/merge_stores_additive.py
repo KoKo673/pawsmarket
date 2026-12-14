@@ -64,12 +64,27 @@ def main():
         "FROM stores WHERE location IS NOT NULL", fetch=True) or []
     print(f"stores already in production: {len(existing)}")
 
-    to_add, dupes = [], 0
+    to_add, dupes, bad = [], 0, 0
     for p in places:
         name = norm(p.get("name"))
         if not name:
             continue
-        lat, lng = float(p["lat"]), float(p["lng"])
+        # A row with no coordinates cannot be placed on the map, and the map
+        # is the only place these rows appear — refuse rather than insert a
+        # business that would never show.
+        try:
+            lat, lng = float(p["lat"]), float(p["lng"])
+        except (KeyError, TypeError, ValueError):
+            bad += 1
+            continue
+        # A generous box covering Tehran (35.6-35.8 N, 51.2-51.6 E) and Karaj
+        # (35.8-35.9 N, 50.9-51.1 E) with margin. Anything outside is a
+        # coordinate-parsing mistake — the `!3d`/`!4d` capture in the
+        # collector has already produced wrong values once — not a business
+        # in either city the operator asked for.
+        if not (35.0 < lat < 36.5 and 50.0 < lng < 52.0):
+            bad += 1
+            continue
         twin = None
         for e in existing:
             en = norm(e["name"])
@@ -91,6 +106,7 @@ def main():
 
     from collections import Counter
     print(f"duplicates already present: {dupes}")
+    print(f"unplaceable (no/implausible coords): {bad}")
     print(f"would insert: {len(to_add)}")
     print("  by category:", dict(Counter(p["category"] for p in to_add)))
 
