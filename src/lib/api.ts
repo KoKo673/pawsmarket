@@ -222,7 +222,6 @@ const STORE_IMAGE: Record<StoreCategory, string> = {
   vet: asset('images/stores/vet-2.jpg'),
   groomer: asset('images/stores/groomer-1.jpg'),
   shelter: asset('images/stores/shelter-1.jpg'),
-  cafe: asset('images/stores/shop-3.jpg'),
   boarding: asset('images/stores/shop-2.jpg'),
 }
 

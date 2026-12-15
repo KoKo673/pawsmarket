@@ -142,13 +142,29 @@ NOT_AN_ANIMAL_BUSINESS = re.compile(
     r"پیرایش|آرایشگاه\s*مردانه|hair\s*salon|barber\s*shop|"
     r"dormitory|university|college|school", re.I)
 
-# A government office that inspects animals is not a clinic that treats
-# them. «اداره دامپزشکی شهر تهران» is the provincial veterinary authority;
-# a visitor cannot bring a cat there. This guard outranks even an explicit
-# «دامپزشکی», because no clinic is an اداره.
-GOVERNMENT = re.compile(r"اداره|سازمان|شهرداری|وزارت|فرمانداری|"
+# A government office or a trade body is not a clinic that treats animals.
+# «اداره دامپزشکی شهر تهران» is the provincial authority; «نظام دامپزشکی
+# استان تهران» / «Tehran Veterinary Council» is the professional council
+# that licenses vets. A visitor cannot bring a cat to either. This guard
+# outranks even an explicit «دامپزشکی», because no clinic is an اداره or a
+# نظام — و «نظام» was missing here, which is how the council reached the map.
+GOVERNMENT = re.compile(r"اداره|سازمان|نظام\s*دامپزشک|شهرداری|وزارت|"
+                        r"فرمانداری|شورای|انجمن|اتحادیه|"
                         r"authority|ministry|municipal|organization|"
-                        r"organisation|inspection", re.I)
+                        r"organisation|inspection|council|association",
+                        re.I)
+
+# A mobile vet is a real service, but «دامپزشکی سیار» on its own is not a
+# business — it is the category typed into a name field. A bookmarkable
+# listing needs who is coming: «دامپزشکی سیار دکتر رضایی» is fine,
+# «دامپزشکی سیار» is not. Dropped only when nothing names the provider.
+# Only the vet case, and only when nothing else is in the name. A groomer
+# called «آرایشگاه حیوانات خانگی» is unhelpful but real and already on the
+# map; «دامپزشکی سیار» carries no provider at all, which is why the
+# screenshot showed a shop badge, «۰ vote» and no phone.
+BARE_SERVICE_NAME = re.compile(
+    r"^(دامپزشکی|کلینیک\s*دامپزشکی|بیمارستان\s*دامپزشکی|دامپزشک)"
+    r"(\s*(سیار|درمانگاه|حیوانات|خانگی|تهران|کرج))*\s*$", re.I)
 
 # A faculty is a department, not a clinic: «Faculty of Veterinary Medicine,
 # University of Tehran» has no waiting room a pet owner can visit. But
@@ -224,6 +240,13 @@ def category_of(row):
     if GOVERNMENT.search(name):
         return None
     if ACADEMIC.search(name) and not CLINIC_WORD.search(name):
+        return None
+
+    # Before anything else: a name that is only the category is not a
+    # business. «دامپزشکی سیار» appeared on the map as a listing with no
+    # provider, no phone and the address «منطقه ۱۱» — nothing to click
+    # through to. The named version, «دامپزشکی سیار دکتر رضایی», is kept.
+    if BARE_SERVICE_NAME.match(name):
         return None
 
     # «کلینیک دامپزشکی و پت شاپ فراپت» is a clinic that also sells food —

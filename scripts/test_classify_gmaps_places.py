@@ -285,3 +285,35 @@ def test_load_dedupes_by_place_id(cg, tmp_path):
     rows = cg.load([str(a), str(b)])
     assert len(rows) == 1
     assert rows[0]["district"] == "الف"      # first occurrence wins
+
+
+def test_trade_body_is_not_a_clinic(cg):
+    """«نظام دامپزشکی» is the council that licenses vets, not a place to
+    bring a cat. It reached the map because GOVERNMENT matched «سازمان» but
+    not «نظام» — and the English name says it plainly: Tehran Veterinary
+    Council."""
+    assert cat(cg, "نظام دامپزشکی استان تهران ،") is None
+    assert cat(cg, "Tehran Veterinary Council") is None
+    assert cat(cg, "شورای نظام دامپزشکی") is None
+    assert cat(cg, "انجمن دامپزشکان ایران") is None
+
+
+def test_bare_category_name_is_not_a_business(cg):
+    """«دامپزشکی سیار» on the map was a listing with a shop badge, ۰ vote,
+    no phone and the address «منطقه ۱۱» — nothing to click through to. The
+    named version is a real service and is kept."""
+    assert cat(cg, "دامپزشکی سیار") is None
+    assert cat(cg, "دامپزشکی") is None
+    assert cat(cg, "کلینیک دامپزشکی") is None
+    assert cat(cg, "دامپزشک") is None
+    # …but a provider name makes it real
+    assert cat(cg, "دامپزشکی سیار دکتر رضایی") == "vet"
+    assert cat(cg, "دامپزشکی سیار هوم پت") == "vet"
+
+
+def test_bare_name_rule_does_not_touch_the_other_categories(cg):
+    """«آرایشگاه حیوانات خانگی» is unhelpful but real and already shipped;
+    the rule that removed the bare vet names must not remove it."""
+    assert cat(cg, "آرایشگاه حیوانات خانگی") == "groomer"
+    assert cat(cg, "پانسیون گربه") == "boarding"
+    assert cat(cg, "پناهگاه حیوانات") == "shelter"

@@ -114,16 +114,36 @@ class Browser:
         return (r.get("result") or {}).get("result", {}).get("value")
 
     def _scrape(self, rounds):
+        """Scroll until Maps itself says the list has ended.
+
+        The old loop stopped when the card count stopped growing. That is a
+        guess: a slow network makes two rounds look the same while more
+        results are still coming, and the operator watched exactly that
+        happen. Maps shows «You've reached the end of the list» when the set
+        is genuinely complete, and that is the only signal worth trusting.
+        «Back to top» is the same marker under its other label.
+
+        Returns the cards plus whether the end marker was seen, so the caller
+        can record an incomplete result instead of silently keeping it.
+        """
         return self.ev("""(async () => {
+          const END = /You've reached the end of the list|Back to top|به پایان رسید/i;
           const rail = document.querySelector('div[role="feed"]');
+          let ended = false;
           if (rail) {
-            let last = 0, same = 0;
+            let last = -1, same = 0;
             for (let i = 0; i < %d; i++) {
-              rail.scrollBy(0, 4000);
-              await new Promise(r => setTimeout(r, 1300));
+              rail.scrollBy(0, 6000);
+              await new Promise(r => setTimeout(r, 1400));
+              // the end marker lives at the bottom of the rail
+              if (END.test(document.body.innerText || '')) { ended = true; break; }
               const n = document.querySelectorAll('a[href*="/maps/place/"]').length;
-              if (n === last) { if (++same >= 2) break; } else { same = 0; last = n; }
+              if (n === last) {
+                if (++same >= 4) break;   // stalled four rounds; give up
+              } else { same = 0; last = n; }
             }
+            // one last look after the final scroll
+            if (!ended && END.test(document.body.innerText || '')) ended = true;
           }
           const out = [];
           for (const a of document.querySelectorAll('a[href*="/maps/place/"]')) {
@@ -134,8 +154,8 @@ class Browser:
             out.push({name: l, lat: c ? +c[1] : null, lng: c ? +c[2] : null,
                       pid: p ? p[1] : null});
           }
-          return out;
-        })()""" % rounds) or []
+          return {cards: out, ended: ended};
+        })()""" % rounds) or {"cards": [], "ended": False}
 
     def _ready(self):
         """True when Maps has finished loading: either a result rail with
@@ -151,6 +171,9 @@ class Browser:
           const cards = document.querySelectorAll('a[href*="/maps/place/"]');
           if (cards.length > 0) return true;
           const t = document.body ? document.body.innerText : '';
+          // A short result set can show the end marker before any scroll.
+          if (/You've reached the end of the list|Back to top/i.test(t))
+            return true;
           return /No results found|نتیجه‌ای یافت نشد|نتایجی یافت نشد/.test(t);
         })()""") is True
 
@@ -198,6 +221,7 @@ def main():
     b = Browser()
 
     rows, seen = [], set()
+    incomplete = []     # queries whose scroll never reached Maps' end marker
     # resume: a previous run may have covered part of the sweep
     if os.path.exists(OUT):
         try:
@@ -213,10 +237,17 @@ def main():
             for term in terms:
                 q = f"{term} {dist}"
                 try:
-                    cards = b.cards(q)
+                    got = b.cards(q)
                 except Exception as e:  # noqa: BLE001
                     print(f"  {dist}: {type(e).__name__}", flush=True)
                     continue
+                cards = got.get("cards") or []
+                if not got.get("ended"):
+                    # The scroll never saw Maps' end marker, so this result
+                    # may be missing businesses. Recorded rather than
+                    # discarded — but a district whose every term is
+                    # incomplete is reported at the end of the run.
+                    incomplete.append(q)
                 for c in cards:
                     if not c.get("lat") or not c.get("pid"):
                         continue
@@ -242,6 +273,16 @@ def main():
     print(f"\nwrote {OUT}: {len(rows)} rows")
     print("  kinds:", dict(Counter(r["kind"] for r in rows)))
     print("  cities:", dict(Counter(r["city"] for r in rows)))
+    if incomplete:
+        # Named so the next run can redo exactly these, instead of the whole
+        # sweep. "No end marker seen" is not proof of a complete result.
+        print(f"  {len(incomplete)} search(es) ended WITHOUT the end marker:")
+        for q in incomplete[:20]:
+            print("   ", q)
+        json.dump(incomplete, open(OUT + ".incomplete.json", "w",
+                                   encoding="utf-8"),
+                  ensure_ascii=False, indent=1)
+        print(f"  wrote {OUT}.incomplete.json")
 
 
 if __name__ == "__main__":

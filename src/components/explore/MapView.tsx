@@ -56,14 +56,38 @@ function markerIcon(item: ListingWithDistance): L.DivIcon {
    * is what a shopper compares; pets keep a paw; a service store gets its
    * category glyph, which is the thing that distinguishes دو مرکز از هم.
    */
+  /* A service store is not one thing. The operator opened the map, tapped
+   * «۴» and got «نظام دامپزشکی استان تهران», tapped «۱۱» and got
+   * «دامپزشکی سیار» — and every service pin looked identical, because they
+   * all drew the same shopfront glyph in the same teal. Four categories that
+   * a visitor chooses BETWEEN (a vet, a groomer, a kennel, a shelter) cannot
+   * share one symbol; the map's whole job at city zoom is telling them apart
+   * before you tap.
+   *
+   * Each category now has its own glyph and its own tint, and the tints
+   * differ in lightness as well as hue so they separate in a screenshot,
+   * in greyscale, and for a red-green colour-blind reader.
+   */
+  const serviceTint =
+    item.kind !== 'store' ? null
+    : item.category === 'vet' ? '#C44708'        // brand orange — clinical
+    : item.category === 'groomer' ? '#7C3AED'    // violet — grooming
+    : item.category === 'boarding' ? '#0369A1'   // deep blue — kennels
+    : item.category === 'shelter' ? '#15803D'    // green — shelters
+    : '#475569'                                  // slate — plain shop
+
   const tint =
     item.kind === 'pet' ? '#FA5C00'
     : item.kind === 'product' ? '#14B8A6'
-    : '#0EA5A4'
+    : serviceTint ?? '#475569'
 
   const glyph =
     item.kind === 'pet' ? PAW_PATH
     : item.kind === 'product' ? TAG_PATH
+    : item.category === 'vet' ? CROSS_PATH
+    : item.category === 'groomer' ? SCISSORS_PATH
+    : item.category === 'boarding' ? HOME_PATH
+    : item.category === 'shelter' ? HEART_PATH
     : STORE_PATH
 
   // The price is the only label worth the width; everything else is a glyph.
@@ -119,6 +143,14 @@ function markerIcon(item: ListingWithDistance): L.DivIcon {
 const PAW_PATH = 'M12 13.5c-2.6 0-4.7 1.9-4.7 4.2 0 1.9 1.6 3.1 3.4 2.6 1-.3 1.6-.3 2.6 0 1.8.5 3.4-.7 3.4-2.6 0-2.3-2.1-4.2-4.7-4.2Zm-4.6-1.2c1-.4 1.6-1.6 1.3-2.7-.3-1.1-1.4-1.7-2.4-1.3-1 .4-1.6 1.6-1.3 2.7.3 1.1 1.4 1.7 2.4 1.3Zm9.2 0c-1-.4-1.6-1.6-1.3-2.7.3-1.1 1.4-1.7 2.4-1.3 1 .4 1.6 1.6 1.3 2.7-.3 1.1-1.4 1.7-2.4 1.3ZM9.4 8.1c.9 0 1.7-.9 1.7-2S10.3 4 9.4 4s-1.7.9-1.7 2 .8 2.1 1.7 2.1Zm5.2 0c.9 0 1.7-.9 1.7-2S15.5 4 14.6 4s-1.7.9-1.7 2 .8 2.1 1.7 2.1Z'
 const TAG_PATH = 'M20.6 11.6 12 3H4v8l8.6 8.6a2 2 0 0 0 2.8 0l5.2-5.2a2 2 0 0 0 0-2.8ZM7.5 8.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Z'
 const STORE_PATH = 'M4 10v9a1 1 0 0 0 1 1h4v-6h6v6h4a1 1 0 0 0 1-1v-9h-5V6a1 1 0 0 1 1-1h1.5a1 1 0 0 0 .9-1.4l-.8-1.7A1 1 0 0 0 16.3 1H7.7a1 1 0 0 0-.9.6l-.8 1.7A1 1 0 0 0 6.9 5H8a1 1 0 0 1 1 1v4H4Z'
+
+/* One glyph per service category, so a vet, a groomer, a kennel and a
+ * shelter are told apart before the pin is tapped. All four are 24×24
+ * single-path shapes, the same contract as PAW_PATH and TAG_PATH. */
+const CROSS_PATH = 'M9.5 3h5v6.5H21v5h-6.5V21h-5v-6.5H3v-5h6.5Z'          // veterinary cross
+const SCISSORS_PATH = 'M6.5 3.5a3 3 0 0 1 2.1 5.1L11 11l1.4-1.4a3 3 0 1 1 1.4 1.4L12.4 12l1.4 1.4a3 3 0 1 1-1.4 1.4L11 13.4l-2.4 2.4a3 3 0 1 1-1.4-1.4L9.6 12 7.2 9.6a3 3 0 0 1-.7-6.1Zm0 2a1 1 0 1 0 0 2 1 1 0 0 0 0-2Zm11 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2Zm-11 12a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z'
+const HOME_PATH = 'M12 3 2.5 10.5h2.6V20a1 1 0 0 0 1 1h4v-5.5h3.8V21h4a1 1 0 0 0 1-1v-9.5h2.6Z'   // kennel roof
+const HEART_PATH = 'M12 20.7 4.6 13.3a4.7 4.7 0 0 1 6.6-6.6l.8.8.8-.8a4.7 4.7 0 0 1 6.6 6.6Z'
 
 /**
  * Keeps the map alive across visibility changes and origin updates.
