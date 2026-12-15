@@ -48,14 +48,25 @@ def main():
 
     existing = run_query(
         "SELECT id, name, ST_Y(location::geometry) AS lat, "
-        "       ST_X(location::geometry) AS lng, category "
+        "       ST_X(location::geometry) AS lng, category, place_id "
         "FROM stores WHERE location IS NOT NULL", fetch=True) or []
     print(f"stores already in production: {len(existing)}")
+    # Identity, not a name guess. Google lists one business under both its
+    # Persian and English name, and neither contains the other:
+    # «کلینیک دامپزشکی و پت شاپ ریواس» and «Rivas pet clinic» are 6 m apart
+    # and the name rule calls them two. Deleting the English copy and
+    # re-running the insert put it straight back, because its name was no
+    # longer there to clash with. place_id does not change with a name.
+    known_place_ids = {e["place_id"] for e in existing if e.get("place_id")}
 
-    to_add, dupes, bad = [], 0, 0
+    to_add, dupes, bad, seen_pid = [], 0, 0, 0
     for p in places:
         name = norm(p.get("name"))
         if not name:
+            continue
+        pid = (p.get("place_id") or "").strip() or None
+        if pid and pid in known_place_ids:
+            seen_pid += 1
             continue
         # A row with no coordinates cannot be placed on the map, and the map
         # is the only place these rows appear — refuse rather than insert a
@@ -85,6 +96,7 @@ def main():
 
     from collections import Counter
     print(f"duplicates already present: {dupes}")
+    print(f"already present by place_id: {seen_pid}")
     print(f"unplaceable (no/implausible coords): {bad}")
     print(f"would insert: {len(to_add)}")
     print("  by category:", dict(Counter(p["category"] for p in to_add)))
@@ -96,12 +108,17 @@ def main():
     added = 0
     for p in to_add:
         run_query(
-            "INSERT INTO stores (name, address, category, location, created_at) "
-            "VALUES (%s, %s, %s, ST_SetSRID(ST_MakePoint(%s, %s), 4326), now())",
+            "INSERT INTO stores (name, address, category, location, place_id, "
+            "created_at) "
+            "VALUES (%s, %s, %s, ST_SetSRID(ST_MakePoint(%s, %s), 4326), %s, now())",
             (p["name"], p.get("address") or "", p["category"],
-             float(p["lng"]), float(p["lat"])),
+             float(p["lng"]), float(p["lat"]),
+             (p.get("place_id") or "").strip() or None),
             fetch=False)
         added += 1
+        pid = (p.get("place_id") or "").strip()
+        if pid:
+            known_place_ids.add(pid)
     print(f"\ninserted {added} stores")
 
 
