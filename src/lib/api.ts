@@ -3,6 +3,7 @@ import { storeLabel } from '@/lib/store-labels'
 import { applyFilters } from '@/lib/search'
 import { asset } from '@/lib/utils'
 
+import { STORE_IMAGE_POOLS, fallbackImagePath } from '@/lib/store-image-fallback'
 import type {
   Filters,
   GeoPoint,
@@ -217,14 +218,6 @@ const NO_PRODUCT_PHOTO = asset('images/products/no-photo.svg')
  * shots they always had: there is no distinct bundled photo for them, and
  * reusing the shelter picture would be a worse claim than the generic shopfront.
  */
-const STORE_IMAGE: Record<StoreCategory, string> = {
-  shop: asset('images/stores/shop-1.jpg'),
-  vet: asset('images/stores/vet-2.jpg'),
-  groomer: asset('images/stores/groomer-1.jpg'),
-  shelter: asset('images/stores/shelter-1.jpg'),
-  boarding: asset('images/stores/shop-2.jpg'),
-}
-
 /** Infer display category from free-text name (backend doesn't store it yet). */
 function inferProductCategory(name: string): ProductCategory {
   const n = name.toLowerCase()
@@ -374,7 +367,9 @@ function storeImages(raw: RawRow, category: StoreCategory): string[] {
     ...(Array.isArray(raw.images) ? (raw.images as string[]) : []),
     ...(typeof raw.image_url === 'string' && raw.image_url ? [raw.image_url] : []),
   ]
-  return own.length > 0 ? own.map(asset) : [STORE_IMAGE[category]]
+  return own.length > 0
+    ? own.map(asset)
+    : [asset(fallbackImagePath(category, raw.id))]
 }
 
 /**
@@ -399,7 +394,7 @@ function toStoreListing(raw: RawRow): StoreListing {
   const address = str(raw.address, 'تهران')
   const wireCategory = String(raw.category ?? '')
   const category: StoreCategory =
-    (wireCategory in STORE_IMAGE ? (wireCategory as StoreCategory) : inferStoreCategory(name, address))
+    (wireCategory in STORE_IMAGE_POOLS ? (wireCategory as StoreCategory) : inferStoreCategory(name, address))
 
   return {
     id: wireId('store', raw),

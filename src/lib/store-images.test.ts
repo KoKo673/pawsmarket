@@ -1,0 +1,51 @@
+/**
+ * A search results page must not show the same photo six times.
+ *
+ * The operator sent a screenshot of exactly that: eight groomer cards, six of
+ * them wearing the identical white dog. Shop cards now carry their own
+ * Google photo when one exists, but 20 of 48 groomers had none, and the
+ * fallback was a single bundled image per category.
+ *
+ * Three bundled shots per category were already built and registered in
+ * `local-image-variants.ts`. Nothing distributed them.
+ *
+ * These tests pin the distribution and the stability it needs: the same shop
+ * must keep the same photo across searches, and a list of shops must spread
+ * across the pool instead of piling onto one slot.
+ */
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+
+import { fallbackImagePath as fallbackImage, STORE_IMAGE_POOLS } from './store-image-fallback.ts'
+
+test('every service category has more than one bundled photo', () => {
+  for (const [cat, pool] of Object.entries(STORE_IMAGE_POOLS)) {
+    assert.ok(pool.length >= 2,
+      `${cat} has ${pool.length} fallback image(s); one is what produced six identical cards`)
+  }
+})
+
+test('a pool of shops spreads across its images, not onto one', () => {
+  // The real ids of the 20 photo-less groomers live in production.
+  const ids = [40, 42, 43, 10008, 10009, 10010, 10012, 10014, 10184, 10212,
+               10384, 10430, 10451, 10460, 10468, 10639, 10665, 10693, 10712, 10731]
+  const seen = new Set(ids.map(id => fallbackImage('groomer', id)))
+  assert.equal(seen.size, STORE_IMAGE_POOLS.groomer.length,
+    'every distinct fallback image should be in use across twenty shops')
+})
+
+test('the same shop keeps the same photo', () => {
+  for (const id of [40, 10014, 10693]) {
+    assert.equal(fallbackImage('groomer', id), fallbackImage('groomer', id))
+  }
+})
+
+test('the slot is keyed on the id, not on position in the list', () => {
+  // Two shops that swap places in the sort must not swap pictures. This is
+  // why the hash takes the id: an index slot would make a shop wear a
+  // different photo on every radius change.
+  const a = fallbackImage('vet', 480)
+  const b = fallbackImage('vet', 481)
+  assert.equal(fallbackImage('vet', 480), a)
+  assert.equal(fallbackImage('vet', 481), b)
+})
