@@ -27,25 +27,13 @@ Run against the container:
 """
 import argparse
 import json
-import math
+import os
 import sys
 
 sys.path.insert(0, "/app")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from app.db import run_query  # noqa: E402
-
-
-def hav(a, b):
-    """Great-circle distance in km."""
-    R = 6371.0
-    la1, lo1 = math.radians(a[0]), math.radians(a[1])
-    la2, lo2 = math.radians(b[0]), math.radians(b[1])
-    d = (math.sin((la2 - la1) / 2) ** 2
-         + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2)
-    return 2 * R * math.asin(math.sqrt(d))
-
-
-def norm(name):
-    return (name or "").strip().strip("[]() «»").replace("ي", "ی").replace("ك", "ک")
+from store_names import hav, is_twin, norm  # noqa: E402
 
 
 def main():
@@ -87,16 +75,7 @@ def main():
             continue
         twin = None
         for e in existing:
-            en = norm(e["name"])
-            if en == name:
-                twin = e
-                break
-            # Same rule as the seeder: within 60 m AND one name contains
-            # the other. Two branches of a chain 40 m apart would be one
-            # row under a pure distance rule, which is why the name is
-            # part of the test.
-            if (en in name or name in en) and hav((lat, lng),
-                                                  (e["lat"], e["lng"])) < 0.06:
+            if is_twin(name, lat, lng, e["name"], e["lat"], e["lng"]):
                 twin = e
                 break
         if twin:
