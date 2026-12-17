@@ -10,7 +10,9 @@ import { BOOKING_ENABLED } from '@/lib/booking-rules'
 import { bindUtm, readUtm, withUtm } from '@/lib/campaign'
 import { faDigits } from '@/lib/fa'
 import { localImageSrcSet } from '@/lib/img'
+import { storeImagePath } from '@/lib/store-image-fallback'
 import { storeLabel } from '@/lib/store-labels'
+import type { StoreCategory } from '@/types'
 
 const API = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
 
@@ -164,17 +166,21 @@ export function StorePage() {
     ? `${faTime(s.opens_at)} تا ${faTime(s.closes_at)}`
     : null
   const phone = (s.phone ?? '').replace(/[^+\d]/g, '')
+  /* Same rule as the list card: a real photo or a dashboard upload is the
+     shop's own and is shown as is; no photo — or a stock `generated/…`
+     path dealt by an older scheme — falls to the category pool. */
+  const heroPath = storeImagePath((s.category ?? 'shop') as StoreCategory, s.id, s.image_url)
 
   return (
     <Shell>
       <article className="glass overflow-hidden rounded-3xl shadow-lifted">
-        {s.image_url && (
+        {heroPath && (
           <div className="aspect-[16/9] w-full overflow-hidden bg-muted">
-            <img src={storeImage(s.image_url)} alt=""
+            <img src={storeImage(heroPath)} alt=""
                  /* Bundled storefronts have generated webp rungs; photos a
                     clinic uploaded through the dashboard do not, and
                     `localImageSrcSet` returns undefined for them. */
-                 srcSet={localImageSrcSet(storeImage(s.image_url))}
+                 srcSet={localImageSrcSet(storeImage(heroPath))}
                  sizes="(min-width: 1280px) 413px, (min-width: 768px) 90vw, 100vw"
                  width={1024}
                  height={768}

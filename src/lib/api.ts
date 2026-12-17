@@ -3,7 +3,7 @@ import { storeLabel } from '@/lib/store-labels'
 import { applyFilters } from '@/lib/search'
 import { asset } from '@/lib/utils'
 
-import { STORE_IMAGE_POOLS, fallbackImagePath } from '@/lib/store-image-fallback'
+import { STORE_IMAGE_POOLS, fallbackImagePath, isGeneratedStoreImage } from '@/lib/store-image-fallback'
 import type {
   Filters,
   GeoPoint,
@@ -361,12 +361,17 @@ function toProductListing(raw: RawRow, storeNames: Map<string, string>): Product
  * none. Real photos come first and in full, so the detail gallery has something
  * to page through; the stock image is only ever a last resort rather than being
  * interleaved, which would imply the shop is the thing in that picture.
+ *
+ * A `generated/…` path stored on the row is not the shop's own photo: it is a
+ * stock shot dealt to it by an older scheme (and some of those were the ugly
+ * ones). It is dropped here so the pool deals from the store id instead — the
+ * same rule on every card and on the detail page.
  */
 function storeImages(raw: RawRow, category: StoreCategory): string[] {
   const own = [
     ...(Array.isArray(raw.images) ? (raw.images as string[]) : []),
     ...(typeof raw.image_url === 'string' && raw.image_url ? [raw.image_url] : []),
-  ]
+  ].filter((p) => !isGeneratedStoreImage(p))
   return own.length > 0
     ? own.map(asset)
     : [asset(fallbackImagePath(category, raw.id))]

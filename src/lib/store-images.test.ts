@@ -2,12 +2,13 @@
  * A search results page must not show the same photo six times.
  *
  * The operator sent a screenshot of exactly that: eight groomer cards, six of
- * them wearing the identical white dog. Shop cards now carry their own
+ * them wearing the identical hairless dog. Shop cards now carry their own
  * Google photo when one exists, but 20 of 48 groomers had none, and the
- * fallback was a single bundled image per category.
+ * fallback was a single harvested stock photo per category.
  *
- * Three bundled shots per category were already built and registered in
- * `local-image-variants.ts`. Nothing distributed them.
+ * The operator's rule: only the photos we generated (`public/images/stores/
+ * generated/`), no photo repeating on neighbouring cards, nothing ugly.
+ * `STORE_IMAGE_POOLS` now holds generated-only pools, several per category.
  *
  * These tests pin the distribution and the stability it needs: the same shop
  * must keep the same photo across searches, and a list of shops must spread
@@ -16,13 +17,45 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { fallbackImagePath as fallbackImage, STORE_IMAGE_POOLS } from './store-image-fallback.ts'
+import {
+  fallbackImagePath as fallbackImage,
+  isGeneratedStoreImage,
+  storeImagePath,
+  STORE_IMAGE_POOLS,
+} from './store-image-fallback.ts'
 
 test('every service category has more than one bundled photo', () => {
   for (const [cat, pool] of Object.entries(STORE_IMAGE_POOLS)) {
     assert.ok(pool.length >= 2,
       `${cat} has ${pool.length} fallback image(s); one is what produced six identical cards`)
   }
+})
+
+test('the pools hold only generated art — never a harvested photo or a rejected one', () => {
+  // The rejected generations are ugly or off-topic: a restraint arm, a row
+  // of numbered doors, jars of nuts. The harvested shots are not ours.
+  const banned = /(?:^|\/)(?:groomer|shop-a|shelter-a)\.jpg$|images\/stores\/(?:shop-[123]|vet-[23]|groomer-1|shelter-[12])\.jpg$/
+  for (const [cat, pool] of Object.entries(STORE_IMAGE_POOLS)) {
+    for (const path of pool) {
+      assert.match(path, /^images\/stores\/generated\//,
+        `${cat} still points at a non-generated photo: ${path}`)
+      assert.ok(!banned.test(path), `${cat} still points at a rejected photo: ${path}`)
+    }
+  }
+})
+
+test('a stock generated path stored on a row is not treated as the shop’s own photo', () => {
+  // 345 production rows carry these from the old scheme; they must be
+  // re-dealt by id instead of pinned to whichever image they were given.
+  assert.equal(isGeneratedStoreImage('images/stores/generated/groomer-a.jpg'), true)
+  assert.equal(isGeneratedStoreImage('/images/stores/generated/shop-a.jpg'), true)
+  assert.equal(isGeneratedStoreImage('images/stores/real/abc.jpg'), false)
+  assert.equal(isGeneratedStoreImage(null), false)
+
+  // A real photo is kept; a generated one falls to the pool.
+  assert.equal(storeImagePath('groomer', 40, 'images/stores/real/abc.jpg'), 'images/stores/real/abc.jpg')
+  assert.equal(storeImagePath('groomer', 40, 'images/stores/generated/groomer-a.jpg'), fallbackImage('groomer', 40))
+  assert.equal(storeImagePath('groomer', 40, null), fallbackImage('groomer', 40))
 })
 
 test('a pool of shops spreads across its images, not onto one', () => {
